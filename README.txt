@@ -1,6 +1,18 @@
-MQR & DCT Consult — Draft 0.7.27
+MQR & DCT Consult — Draft 0.7.28
 
-Version 0.7.27
+Version 0.7.28
+
+0.7.28 changes:
+- Added post-report Preferred SA DCT product and Preferred LA DCT product dropdowns in the DCT consultation section.
+- Initial product catalogue: SA — Duramast DC 500, Orbenin Dry Cow; LA — Quadrant DC, Duramast DC 600, Cepravin Dry Cow; plus manual-label-check options.
+- Product selection updates immediately without re-uploading data or rebuilding the consultation.
+- Added cow-level dry-period timing checks using the existing BCS + expected-calving dry-off calculation (50-day fallback when BCS is missing).
+- Added aggregate timing flags to the DCT order box and selected-product details to the individual-cow table.
+- Added selected product, calculated dry-period days, product threshold, and timing check to the recommendation CSV.
+- Timing warnings are deliberately advisory: current NZ label and actual treatment/dry-off date must still be confirmed before authorisation.
+- No SCC, mastitis, DCT eligibility, SMARTSAMM, Mastaplex, or tube-count calculation changes.
+- Service-worker cache bumped to v0728.
+
 
 0.7.27 changes:
 - Added an in-app first-time user guide covering consultation setup, MINDA/Mastaplex exports, upload safeguards, and report outputs.

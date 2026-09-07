@@ -200,3 +200,15 @@
 @media(max-width:900px){.quick-start-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:560px){.instructions-card>summary{align-items:flex-start}.instructions-toggle{display:none}.quick-start-grid,.instruction-notes-grid{grid-template-columns:1fr}.instructions-body{padding:0 14px 16px}}
 @media print{.instructions-card{display:none!important}}
+
+
+/* v0.7.28 preferred DCT product + dry-period safety check */
+.dct-product-controls{margin:14px 0 18px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#faf8f5;display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:12px;align-items:end}
+.dct-product-control-copy{display:grid;gap:4px;align-self:center}.dct-product-control-copy strong{color:var(--brown);font-size:13px}.dct-product-control-copy span{font-size:11px;color:var(--muted);line-height:1.4}
+.dct-product-controls label{display:grid;gap:6px;font-size:11px;font-weight:850;color:var(--muted)}.dct-product-controls select{width:100%;border:1px solid var(--line);border-radius:9px;background:#fff;padding:10px;color:var(--ink);font:inherit}
+.dct-selected-products{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.dct-selected-products>h4{margin-bottom:8px}
+.dct-selected-product{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #eee9e4}.dct-selected-product:last-of-type{border-bottom:0}.dct-selected-product>div{display:grid;gap:2px}.dct-selected-product strong{font-size:12px;color:var(--ink)}.dct-selected-product span{font-size:10px;color:var(--muted);line-height:1.35}.dct-selected-product small{font-size:10px;color:var(--muted)}
+.product-check-badge{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;padding:5px 8px;font-size:9px;font-weight:950;letter-spacing:.04em;white-space:nowrap}.product-check-badge.good{background:#e8f4ec;color:#23643a}.product-check-badge.warn{background:#fdeceb;color:#9f2e28}.product-check-badge.manual{background:#fff2d8;color:#8a5a00}
+.cow-product-check{margin-top:6px;padding:6px 7px;border-radius:7px;background:#f3f0ec;display:grid;gap:2px;min-width:170px}.cow-product-check strong{font-size:10px}.cow-product-check span{font-size:9px;line-height:1.3;color:var(--muted)}.cow-product-check.good{background:#eef7f1}.cow-product-check.warn{background:#fdeceb}.cow-product-check.manual,.cow-product-check.unknown{background:#fff4dc}
+@media(max-width:900px){.dct-product-controls{grid-template-columns:1fr}}
+@media print{.dct-product-controls{display:none!important}.product-check-badge,.dct-selected-product{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
