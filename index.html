@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#5c4b3a" />
-  <title>MQR & DCT Consult — Draft 0.7.34</title>
+  <title>MQR & DCT Consult — Draft 0.7.35</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=0732" />
+  <link rel="stylesheet" href="styles.css?v=0735" />
 </head>
 <body>
   <header class="topbar">
@@ -15,7 +15,7 @@
       <h1>MQR & DCT Consult</h1>
       <p class="subtitle">Milk quality review, treatment analysis and dry cow consultation from farm data exports.</p>
     </div>
-    <span class="pill">Draft 0.7.34</span>
+    <span class="pill">Draft 0.7.35</span>
   </header>
 
   <main class="page-shell">
@@ -45,7 +45,7 @@
           <table class="instructions-table">
             <thead><tr><th>File</th><th>Where / what to export</th><th>What the app does</th></tr></thead>
             <tbody>
-              <tr><td><strong>A · Herd / SCC</strong><br><span class="required">Required</span></td><td>Original MINDA Somatic Cell Count. Leave all herd-test columns in the file and remove "PW" "Current" and "Previous" SCC exceeded. Add in currenet seasons "Calving Cate", "Pregnancy Diagnosis" and next seasons "Expected Calving Date".</td><td>Dated SCC headings are used to identify the selected season and lock the current-season herd-test count. Older “Most recent / 2nd / 3rd…” files can still be used but require manual confirmation.</td></tr>
+              <tr><td><strong>A · Herd / SCC</strong><br><span class="required">Required</span></td><td>Original MINDA Somatic Cell Count report. Leave all herd-test columns in the file. Remove the “PW”, “Current SCC Exceeded” and “Previous SCC Exceeded” columns. Add the current season’s “Calving Date” and “Pregnancy Diagnosis”, and the next season’s “Expected Calving Date”.</td><td>Dated SCC headings are used to identify the selected season and lock the current-season herd-test count. Older “Most recent / 2nd / 3rd…” files can still be used but require manual confirmation.</td></tr>
               <tr><td><strong>B · Treatment Register</strong><br><span class="required">Required</span></td><td>MINDA Treatment Register covering the review season. A full register containing non-mastitis treatments is safe to upload.</td><td>The app extracts mastitis records, groups multiple treatment rows for the same cow/date into clinical case events, and keeps NSAID-only records separate from the SMARTSAMM trigger percentage.</td></tr>
               <tr><td><strong>C · Previous DCT / ITS</strong><br><span class="optional">Optional</span></td><td>Previous dry-off MINDA Treatment Register containing dry-cow antibiotic and teat-sealant treatments.</td><td>Used to summarise previous DCT / sealant use and compare current-season mastitis outcomes. If omitted, those metrics are shown as unavailable.</td></tr>
               <tr><td><strong>D · Mastaplex / Mastatest</strong><br><span class="optional">Optional</span></td><td>Client culture-results export. It may contain more than one season.</td><td>Only results dated from 1 June to 31 May of the selected season are included. Out-of-season and undated results are excluded and reported in Data coverage.</td></tr>
@@ -343,7 +343,7 @@
       </article>
 
       <article class="report-card full-width dct-card">
-        <div class="card-title-row"><div><h3>DCT consultation & order estimate</h3><p>Recommendations use pregnancy status, current-season SCC history and mastitis treatment history. Clinical/subclinical mastitis cows are included in the LA combination order estimate.</p></div></div>
+        <div class="card-title-row"><div><h3>DCT consultation & order estimate</h3><p>Recommendations use pregnancy status, current-season SCC history and mastitis treatment history. Clinical/subclinical mastitis cows are included in the antibiotic-DCT combination order using the selected herd protocol.</p></div></div>
         <div class="dct-layout">
           <div id="dctSummary"></div>
           <div id="dctOrder"></div>
@@ -370,7 +370,7 @@
           </div>
           <div>
             <h4>When mastitis affects DCT advice</h4>
-            <p>If a cow has a recorded <b>clinical or subclinical mastitis case this season</b>, the DCT column shows a prominent mastitis-history flag and the resulting <b>LA DCT + sealant</b> recommendation. This is separate from her dry-period SCC status.</p>
+            <p>If a cow has a recorded <b>clinical or subclinical mastitis case this season</b>, the DCT column shows a prominent mastitis-history flag and applies the herd’s selected antibiotic-DCT protocol: <b>LA DCT + sealant in two-cutoff mode</b>, or <b>SA DCT + sealant in single-cutoff mode</b>. This is separate from her dry-period SCC status.</p>
           </div>
         </div>
         <div class="cow-tools">
@@ -391,6 +391,6 @@
     </section>
   </main>
 
-  <script src="app.js?v=0732"></script>
+  <script src="app.js?v=0735"></script>
 </body>
 </html>

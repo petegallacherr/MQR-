@@ -1,8 +1,8 @@
-MQR & DCT Consult — Draft 0.7.34
+MQR & DCT Consult — Draft 0.7.35
 
-Version 0.7.34
+Version 0.7.35
 
-0.7.34 changes:
+0.7.35 changes:
 - Added “Use separate high / LA threshold” switch beside the SCC DCT cut-offs.
 - Switch ON preserves the existing two-cutoff workflow: below lower cutoff = sealant only; between cutoffs = SA DCT + sealant; at/above LA cutoff = LA DCT + sealant.
 - Switch OFF enables a true single-cutoff workflow: below lower cutoff = sealant only; at/above lower cutoff = antibiotic DCT + sealant using the selected SA product.
@@ -93,3 +93,9 @@ Draft 0.7.31 additions
 - Adds an expandable on-screen individual-cow SCC source table for all current-season herd tests.
 - Individual source table is screen-only; the summary verification table is included in print/PDF.
 - No SCC, DCT, mastitis, SMARTSAMM, DairySmart, Mastaplex, product, or dry-off calculation logic changed.
+
+
+0.7.35
+- Corrected SCC download instructions and spelling (Calving Date/current season).
+- Updated static mastitis-history wording to reflect both single-cutoff and two-cutoff DCT modes.
+- Bumped CSS/JS cache-busting references and service-worker assets to 0735.
