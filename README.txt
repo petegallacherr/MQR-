@@ -1,3 +1,18 @@
+MQR & DCT Consult — Draft 0.7.32
+
+Version 0.7.32
+
+0.7.32 changes:
+- Added “Use separate high / LA threshold” switch beside the SCC DCT cut-offs.
+- Switch ON preserves the existing two-cutoff workflow: below lower cutoff = sealant only; between cutoffs = SA DCT + sealant; at/above LA cutoff = LA DCT + sealant.
+- Switch OFF enables a true single-cutoff workflow: below lower cutoff = sealant only; at/above lower cutoff = antibiotic DCT + sealant using the selected SA product.
+- In single-cutoff mode, clinical/subclinical mastitis-history overrides also use the selected SA product, so no LA product selection/order is required for that herd.
+- LA threshold and LA product controls are disabled/greyed when single-cutoff mode is active.
+- SCC verification table automatically changes to two bands in single-cutoff mode and retains three bands in two-cutoff mode.
+- DCT order totals, tube counts, preferred-product timing checks, cow table and CSV export all follow the selected threshold mode.
+- CSV now records the DCT threshold mode and LA cutoff where applicable.
+- Service-worker cache bumped to v0732.
+
 MQR & DCT Consult — Draft 0.7.31
 
 Version 0.7.31

@@ -242,3 +242,12 @@
 .button.products-set{box-shadow:inset 0 0 0 2px #8aa17b}
 .pre-report-products{margin-top:12px;margin-bottom:4px}
 .pre-report-products.hidden{display:none!important}
+
+/* v0.7.32 — optional separate LA threshold */
+.dct-mode-toggle{grid-column:1/-1;display:flex!important;align-items:center;justify-content:space-between;gap:18px;padding:12px 14px;border:1px solid #d8cec3;border-radius:12px;background:#faf7f2}
+.dct-mode-toggle>span{display:flex;flex-direction:column;gap:3px}
+.dct-mode-toggle small,.la-mode-hint{font-size:.78rem;color:#74695e;font-weight:400}
+.dct-mode-toggle input{width:22px;height:22px;flex:0 0 auto;accent-color:#5c4b3a}
+.disabled-mode{opacity:.48}
+.disabled-mode input,.disabled-mode select{cursor:not-allowed}
+@media(max-width:680px){.dct-mode-toggle{align-items:flex-start}.dct-mode-toggle input{margin-top:2px}}

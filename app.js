@@ -1,7 +1,7 @@
 'use strict';
 
 const state={herd:null,mastitis:null,dct:null,mastaplex:null,dairysmart:null,result:null};
-const ids=['farmName','vetName','seasonYear','herdTests','herdTestsGuard','peakCows','firstCalvers','sccTs','sccLa','dairyCompany','supplyNumber','ptptCode','heifersSealed','bmsccPrevious','bmsccCurrent','calvingStart','expectedDryOff','prescriptionStatus','herdFile','mastitisFile','dctFile','mastaplexFile','dairySmartFile','herdStatus','mastitisStatus','dctStatus','mastaplexStatus','dairySmartStatus','mappingPanel','generateBtn','viewReportBtn','generateStatus','demoBtn','errorBox','report','reportTitle','reportMeta','consultFacts','dataQuality','kpis','executiveSummary','mastitisChart','mastitisChartTooltip','monthlyTable','caseTiming','caseSummary','drugSummary','sccSummary','sccVerification','sccTransitions','quarterSummary','mastaplexSummary','dairySmartSummary','previousDctSummary','dctSummary','dctOrder','setDctProductsBtn','preReportDctProducts','preReportProductStatus','preferredSaProduct','preferredLaProduct','cowTable','cowCountText','cowSearch','cowCsvBtn','csvBtn','printBtn','newFarmBtn'];
+const ids=['farmName','vetName','seasonYear','herdTests','herdTestsGuard','peakCows','firstCalvers','sccTs','sccLa','useLaThreshold','laThresholdField','preferredLaProductField','dairyCompany','supplyNumber','ptptCode','heifersSealed','bmsccPrevious','bmsccCurrent','calvingStart','expectedDryOff','prescriptionStatus','herdFile','mastitisFile','dctFile','mastaplexFile','dairySmartFile','herdStatus','mastitisStatus','dctStatus','mastaplexStatus','dairySmartStatus','mappingPanel','generateBtn','viewReportBtn','generateStatus','demoBtn','errorBox','report','reportTitle','reportMeta','consultFacts','dataQuality','kpis','executiveSummary','mastitisChart','mastitisChartTooltip','monthlyTable','caseTiming','caseSummary','drugSummary','sccSummary','sccVerification','sccTransitions','quarterSummary','mastaplexSummary','dairySmartSummary','previousDctSummary','dctSummary','dctOrder','setDctProductsBtn','preReportDctProducts','preReportProductStatus','preferredSaProduct','preferredLaProduct','cowTable','cowCountText','cowSearch','cowCsvBtn','csvBtn','printBtn','newFarmBtn'];
 const els=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
 els.seasonYear.value=new Date().getFullYear()-1;
 function defaultCalvingStartFromSeason(){
@@ -21,6 +21,7 @@ const num=v=>{if(typeof v==='number'&&Number.isFinite(v))return v;const x=parseF
 const fmt=n=>n==null?'—':Number(n).toLocaleString();
 const pct=(a,b,d=1)=>b!=null&&b!==0&&a!=null?`${(a/b*100).toFixed(d)}%`:'N/A';
 const median=arr=>{const a=arr.filter(Boolean).map(d=>d.getTime()).sort((x,y)=>x-y);if(!a.length)return null;const m=Math.floor(a.length/2);return new Date(a.length%2?a[m]:(a[m-1]+a[m])/2)};
+const separateLaEnabled=()=>els.useLaThreshold?.checked!==false;
 
 // Preferred DCT product catalogue. The timing threshold is used as a safety flag,
 // not as a substitute for the current NZ product label or veterinarian judgement.
@@ -41,8 +42,10 @@ function selectedDctProduct(tier){
   return key&&DCT_PRODUCTS[key]?DCT_PRODUCTS[key]:null;
 }
 function productForCow(cow){
+  const useLa=state.result?.useLaThreshold ?? separateLaEnabled();
   if(cow.dct==='SA DCT/Sealant Combo')return selectedDctProduct('SA');
-  if(['LA DCT/Sealant Combo','Mastitis - Clinical','Mastitis - Subclinical'].includes(cow.dct))return selectedDctProduct('LA');
+  if(cow.dct==='LA DCT/Sealant Combo')return useLa?selectedDctProduct('LA'):selectedDctProduct('SA');
+  if(['Mastitis - Clinical','Mastitis - Subclinical'].includes(cow.dct))return useLa?selectedDctProduct('LA'):selectedDctProduct('SA');
   return null;
 }
 function dryPeriodProductCheck(cow,product){
@@ -54,8 +57,11 @@ function dryPeriodProductCheck(cow,product){
   if(days>=product.thresholdDays)return{status:'good',days,text:`Calculated dry period ${days} days · product threshold ${product.thresholdDays} days`};
   return{status:'warn',days,text:`Calculated dry period ${days} days · ${product.thresholdDays}-day product threshold — check label/withholding before authorising`};
 }
-function productCheckSummary(cows,tier,product){
-  const relevant=cows.filter(c=>tier==='SA'?c.dct==='SA DCT/Sealant Combo':['LA DCT/Sealant Combo','Mastitis - Clinical','Mastitis - Subclinical'].includes(c.dct));
+function productCheckSummary(cows,tier,product,useLaThreshold=true){
+  const relevant=cows.filter(c=>{
+    if(tier==='SA')return useLaThreshold?c.dct==='SA DCT/Sealant Combo':['SA DCT/Sealant Combo','LA DCT/Sealant Combo','Mastitis - Clinical','Mastitis - Subclinical'].includes(c.dct);
+    return useLaThreshold&&['LA DCT/Sealant Combo','Mastitis - Clinical','Mastitis - Subclinical'].includes(c.dct);
+  });
   if(!product)return{total:relevant.length,good:0,warn:0,unknown:relevant.length,manual:0};
   const out={total:relevant.length,good:0,warn:0,unknown:0,manual:0};
   for(const c of relevant){const x=dryPeriodProductCheck(c,product);if(x.status in out)out[x.status]++;else out.unknown++;}
@@ -416,7 +422,7 @@ function dairySmartDisplay(rec){
   return [rec.quarter,result].filter(Boolean).join(' · ');
 }
 
-function dctAdvice(scc,preg,treatments,herdTests,ts,la){
+function dctAdvice(scc,preg,treatments,herdTests,ts,la,useLaThreshold=true){
   if(/empty/i.test(preg))return'Empty';
   if(scc[0]==null||scc[0]===0)return'Absent from H/T (Culled/Carryover)';
   if(treatments.some(x=>x.category==='Mastitis - Clinical'))return'Mastitis - Clinical';
@@ -427,7 +433,7 @@ function dctAdvice(scc,preg,treatments,herdTests,ts,la){
   const highest=relevant.length?Math.max(...relevant):null;
   if(highest==null)return'Absent from H/T (Culled/Carryover)';
   if(highest<ts)return'Teat Sealant only';
-  if(highest>=la)return'LA DCT/Sealant Combo';
+  if(useLaThreshold&&highest>=la)return'LA DCT/Sealant Combo';
   return'SA DCT/Sealant Combo';
 }
 function dryPeriodStatus(scc,herdTests,threshold){
@@ -487,7 +493,7 @@ function buildCaseAnalysis(records,herdById,seasonYear,peak,firstCalvers){
 }
 
 function buildResult(){
-  const errors=[];if(!state.herd)errors.push('Load the herd / SCC file.');if(!state.mastitis)errors.push('Load the current-season mastitis Treatment Register.');const ts=num(els.sccTs.value),la=num(els.sccLa.value);if(ts==null)errors.push('Enter the SCC low/high threshold.');if(la==null)errors.push('Enter the SCC cut-off for LA DCT.');if(ts!=null&&la!=null&&ts>=la)errors.push('The SCC low/high threshold should be lower than the LA DCT cut-off.');
+  const errors=[];if(!state.herd)errors.push('Load the herd / SCC file.');if(!state.mastitis)errors.push('Load the current-season mastitis Treatment Register.');const ts=num(els.sccTs.value),useLaThreshold=separateLaEnabled(),la=useLaThreshold?num(els.sccLa.value):null;if(ts==null)errors.push('Enter the SCC sealant / antibiotic DCT threshold.');if(useLaThreshold&&la==null)errors.push('Enter the SCC cut-off for LA DCT, or turn off the separate LA threshold.');if(useLaThreshold&&ts!=null&&la!=null&&ts>=la)errors.push('The SCC sealant / antibiotic DCT threshold should be lower than the LA DCT cut-off.');
   const hm=state.herd?.map||{},detectedHerdTests=hm.herdTestMode==='dated'?hm.currentHerdTests:null,manualHerdTests=+els.herdTests.value;
   if(hm.herdTestMode==='dated'&&(!detectedHerdTests||detectedHerdTests<1))errors.push('No dated herd tests fall inside the selected 1 June–31 May season. Check the Season start year.');
   if(hm.herdTestMode==='dated'&&detectedHerdTests>10)errors.push(`The herd file contains ${detectedHerdTests} current-season herd tests; this build supports up to 10. Please review the file before generating recommendations.`);
@@ -500,7 +506,7 @@ function buildResult(){
   const mastitisOutOfSeason=allMastitisRecords.filter(r=>r.date&&!inDairySeason(r.date,seasonYear)).length;
   const mastitisRecords=allMastitisRecords.filter(r=>inDairySeason(r.date,seasonYear));
   const mastitisByCow=indexByCow(mastitisRecords),dctRecords=treatmentRecords(state.dct,'dct'),mastaSeason=indexMastaplex(state.mastaplex,seasonYear),mastaIndex=mastaSeason.byCow,dairySmartSeason=indexDairySmart(state.dairysmart,seasonYear),dairySmartIndex=dairySmartSeason.byCow;const cows=[];
-  for(const r of state.herd.rows){const id=clean(r[hm.tag]);if(!id)continue;const scc=(hm.scc||[]).map(h=>num(r[h]));const cow={id,yearBorn:Math.trunc(num(r[hm.yearBorn])??0),calving:parseDate(r[hm.calving]),bcs:num(r[hm.bcs]),preg:clean(r[hm.preg]),expectedCalving:parseDate(r[hm.expectedCalving]),scc,treatments:mastitisByCow.get(id)||[],mastaplex:mastaIndex.get(id)||[],dairysmart:(dairySmartIndex.get(id)||[]).map(dairySmartDisplay)};cow.dct=dctAdvice(scc,cow.preg,cow.treatments,herdTests,ts,la);cow.dryPeriod=dryPeriodStatus(scc,herdTests,ts);Object.assign(cow,dryOffTiming(cow,seasonYear));const missing=[];if(!cow.preg)missing.push('pregnancy');if(cow.bcs==null)missing.push('BCS');if(!/empty/i.test(cow.preg)&&!cow.expectedCalving)missing.push('expected calving');if(cow.scc.slice(0,herdTests).some(v=>v==null||v===0))missing.push('partial SCC');cow.dataNote=missing.join(', ');cows.push(cow)}
+  for(const r of state.herd.rows){const id=clean(r[hm.tag]);if(!id)continue;const scc=(hm.scc||[]).map(h=>num(r[h]));const cow={id,yearBorn:Math.trunc(num(r[hm.yearBorn])??0),calving:parseDate(r[hm.calving]),bcs:num(r[hm.bcs]),preg:clean(r[hm.preg]),expectedCalving:parseDate(r[hm.expectedCalving]),scc,treatments:mastitisByCow.get(id)||[],mastaplex:mastaIndex.get(id)||[],dairysmart:(dairySmartIndex.get(id)||[]).map(dairySmartDisplay)};cow.dct=dctAdvice(scc,cow.preg,cow.treatments,herdTests,ts,la,useLaThreshold);cow.dryPeriod=dryPeriodStatus(scc,herdTests,ts);Object.assign(cow,dryOffTiming(cow,seasonYear));const missing=[];if(!cow.preg)missing.push('pregnancy');if(cow.bcs==null)missing.push('BCS');if(!/empty/i.test(cow.preg)&&!cow.expectedCalving)missing.push('expected calving');if(cow.scc.slice(0,herdTests).some(v=>v==null||v===0))missing.push('partial SCC');cow.dataNote=missing.join(', ');cows.push(cow)}
   const herdById=new Map(cows.map(c=>[c.id,c])),peak=num(els.peakCows.value)||cows.length,firstCalvers=num(els.firstCalvers.value)||cows.filter(c=>c.yearBorn===seasonYear-2).length,recent=cows.map(c=>c.scc[0]).filter(x=>x!=null&&x>0),sccBuckets={b0_149:0,b150_500:0,over500:0,over1000:0};for(const x of recent){if(x<150)sccBuckets.b0_149++;else if(x<=500)sccBuckets.b150_500++;else sccBuckets.over500++;if(x>1000)sccBuckets.over1000++}
   const sccVerification=Array.from({length:herdTests},(_,i)=>{
     const values=cows.map(c=>c.scc[i]).filter(v=>v!=null&&v>0);
@@ -511,13 +517,13 @@ function buildResult(){
       tested:values.length,
       missing:Math.max(0,cows.length-values.length),
       belowThreshold:values.filter(v=>v<ts).length,
-      shortActingBand:values.filter(v=>v>=ts&&v<la).length,
-      longActingBand:values.filter(v=>v>=la).length,
+      shortActingBand:values.filter(v=>v>=ts&&(!useLaThreshold||v<la)).length,
+      longActingBand:useLaThreshold?values.filter(v=>v>=la).length:0,
       over500:values.filter(v=>v>500).length,
       over1000:values.filter(v=>v>1000).length
     };
   });
-  const dctCounts={};for(const c of cows)dctCounts[c.dct]=(dctCounts[c.dct]||0)+1;const clinical=dctCounts['Mastitis - Clinical']||0,subclinical=dctCounts['Mastitis - Subclinical']||0,sealantOnly=dctCounts['Teat Sealant only']||0,sa=dctCounts['SA DCT/Sealant Combo']||0,laBase=dctCounts['LA DCT/Sealant Combo']||0,laOrder=laBase+clinical+subclinical,sealantCows=sealantOnly+sa+laOrder,sealantTubes=sealantCows*4,saDctTubes=sa*4,laDctTubes=laOrder*4;const pregnant=cows.filter(c=>/pregnant/i.test(c.preg)).length;const pregnantSa=cows.filter(c=>/pregnant/i.test(c.preg)&&c.dct==='SA DCT/Sealant Combo').length;const pregnantLa=cows.filter(c=>/pregnant/i.test(c.preg)&&['LA DCT/Sealant Combo','Mastitis - Clinical','Mastitis - Subclinical'].includes(c.dct)).length;const pregnantSealant=cows.filter(c=>/pregnant/i.test(c.preg)&&c.dct==='Teat Sealant only').length;const emptyHeifers=cows.filter(c=>/empty/i.test(c.preg)&&c.yearBorn===seasonYear-2).length;
+  const dctCounts={};for(const c of cows)dctCounts[c.dct]=(dctCounts[c.dct]||0)+1;const clinical=dctCounts['Mastitis - Clinical']||0,subclinical=dctCounts['Mastitis - Subclinical']||0,sealantOnly=dctCounts['Teat Sealant only']||0,sa=dctCounts['SA DCT/Sealant Combo']||0,laBase=dctCounts['LA DCT/Sealant Combo']||0,saOrder=sa+(useLaThreshold?0:clinical+subclinical+laBase),laOrder=useLaThreshold?laBase+clinical+subclinical:0,sealantCows=sealantOnly+saOrder+laOrder,sealantTubes=sealantCows*4,saDctTubes=saOrder*4,laDctTubes=laOrder*4;const pregnant=cows.filter(c=>/pregnant/i.test(c.preg)).length;const pregnantSa=cows.filter(c=>/pregnant/i.test(c.preg)&&(c.dct==='SA DCT/Sealant Combo'||(!useLaThreshold&&['LA DCT/Sealant Combo','Mastitis - Clinical','Mastitis - Subclinical'].includes(c.dct)))).length;const pregnantLa=useLaThreshold?cows.filter(c=>/pregnant/i.test(c.preg)&&['LA DCT/Sealant Combo','Mastitis - Clinical','Mastitis - Subclinical'].includes(c.dct)).length:0;const pregnantSealant=cows.filter(c=>/pregnant/i.test(c.preg)&&c.dct==='Teat Sealant only').length;const emptyHeifers=cows.filter(c=>/empty/i.test(c.preg)&&c.yearBorn===seasonYear-2).length;
   const caseAnalysis=buildCaseAnalysis(mastitisRecords,herdById,seasonYear,peak,firstCalvers);
   const transitionCounts={'Cured':0,'Retained Infection':0,'New Infection':0,'Low SCC':0,'Missed H/T':0,'Not available':0};for(const c of cows)transitionCounts[c.dryPeriod.status]=(transitionCounts[c.dryPeriod.status]||0)+1;const transitionAvailable=cows.length-(transitionCounts['Not available']||0)-(transitionCounts['Missed H/T']||0);
   const prevProducts={},prevCowDct=new Set(),prevCowSeal=new Set(),prevTreatmentByCow=new Map();
@@ -541,7 +547,7 @@ function buildResult(){
   const dairySmartPathogens={},dairySmartGroups={'Gram positive':{},'Gram negative':{},'Contagious':{},'No bacterial growth':{},'Other / unclassified':{}};for(const rec of dairySmartSeason.records){const label=rec.pathogen||rec.diagnosis||rec.status||'Pending / unclassified';dairySmartPathogens[label]=(dairySmartPathogens[label]||0)+1;const g=rec.group||'Other / unclassified';dairySmartGroups[g][label]=(dairySmartGroups[g][label]||0)+1;}
   const expectedDates=cows.map(c=>c.expectedCalving).filter(Boolean),calvingStart=expectedDates.length?new Date(Math.min(...expectedDates.map(d=>d.getTime()))):null,midCalving=median(expectedDates);
   const coverage={preg:cows.filter(c=>c.preg).length,bcs:cows.filter(c=>c.bcs!=null).length,expected:cows.filter(c=>c.expectedCalving).length,latestScc:recent.length,transition:transitionAvailable,caseCalving:caseAnalysis.timing.matched,caseTotal:caseAnalysis.cases.length,mastitisRecognised:allMastitisRecords.length,mastitisInSeason:mastitisRecords.length,mastitisOutOfSeason,mastitisUndated,dctLoaded:!!state.dct,mastaplexLoaded:!!state.mastaplex,mastaplexRecognised:mastaSeason.recognised,mastaplexInSeason:mastaSeason.inSeason,mastaplexOutOfSeason:mastaSeason.outOfSeason,mastaplexUndated:mastaSeason.undated,mastaplexDateHeader:mastaSeason.dateHeader,mastaplexFirstParsed:mastaSeason.firstParsed,mastaplexLastParsed:mastaSeason.lastParsed,dairySmartLoaded:!!state.dairysmart,dairySmartRecognised:dairySmartSeason.recognised,dairySmartInSeason:dairySmartSeason.inSeason,dairySmartOutOfSeason:dairySmartSeason.outOfSeason,dairySmartUndated:dairySmartSeason.undated,dairySmartDateHeader:dairySmartSeason.dateHeader,dairySmartFirstParsed:dairySmartSeason.firstParsed,dairySmartLastParsed:dairySmartSeason.lastParsed};
-  return{cows,peak,firstCalvers,recent,sccBuckets,dctCounts,clinical,subclinical,sealantOnly,sa,laBase,laOrder,sealantCows,sealantTubes,saDctTubes,laDctTubes,pregnant,pregnantSa,pregnantLa,pregnantSealant,emptyHeifers,caseAnalysis,transitionCounts,transitionAvailable,dctRecords,prevProducts,prevCowDct,prevCowSeal,prevComboCurrent,prevSealantOnlyCurrent,prevComboMastitis,prevSealantOnlyMastitis,species,mastaplexGroups,dairySmartPathogens,dairySmartGroups,dairySmartRecords:dairySmartSeason.records,calvingStart,midCalving,coverage,seasonWindow,herdTests,sccVerification,threshold:ts,laThreshold:la};
+  return{cows,peak,firstCalvers,recent,sccBuckets,dctCounts,clinical,subclinical,sealantOnly,sa,saOrder,laBase,laOrder,sealantCows,sealantTubes,saDctTubes,laDctTubes,pregnant,pregnantSa,pregnantLa,pregnantSealant,emptyHeifers,caseAnalysis,transitionCounts,transitionAvailable,dctRecords,prevProducts,prevCowDct,prevCowSeal,prevComboCurrent,prevSealantOnlyCurrent,prevComboMastitis,prevSealantOnlyMastitis,species,mastaplexGroups,dairySmartPathogens,dairySmartGroups,dairySmartRecords:dairySmartSeason.records,calvingStart,midCalving,coverage,seasonWindow,herdTests,sccVerification,threshold:ts,laThreshold:la,useLaThreshold};
 }
 
 function metricsHtml(items){return`<div class="metric-list">${items.map(([a,b,c])=>`<div class="metric-row"><span class="metric-name">${safe(a)}</span><span class="metric-value"><strong>${safe(b)}</strong>${c?`<small>${safe(c)}</small>`:''}</span></div>`).join('')}</div>`}
@@ -595,7 +601,7 @@ function renderResult(r){
   const comparisonSource=previousSource&&firstCurrentSource?`${previousSource} → ${firstCurrentSource}`:(previousSource||'N/A — previous/pre-dry H/T not detected');
   const currentTestDisplay=currentDates.length?currentDates.join(', '):(herdMap.scc?.slice(0,herdTests).join(', ')||String(herdTests));
   const enteredStart=parseDate(els.calvingStart.value),expectedDry=parseDate(els.expectedDryOff.value);
-  const facts=[['Veterinarian',vet],['Analysis season',r.seasonWindow.label],['Dairy company',clean(els.dairyCompany.value)||'N/A'],['Supply number',clean(els.supplyNumber.value)||'N/A'],['LIC / MyHerd',clean(els.ptptCode.value).toUpperCase()||'N/A'],['Heifers teat sealed?',clean(els.heifersSealed.value)||'N/A'],['Previous-season BMSCC',clean(els.bmsccPrevious.value)||'N/A'],['Current-season BMSCC',clean(els.bmsccCurrent.value)||'N/A'],['Current herd tests',currentTestDisplay],['Dry-period SCC comparison source',comparisonSource],['Peak cows',fmt(r.peak)],['First calvers',fmt(r.firstCalvers)],['SCC cut-offs',`${r.threshold} / ${r.laThreshold}`],['Plan start of calving',isoDate(enteredStart||r.calvingStart)||'N/A'],['Expected mid-calving',isoDate(r.midCalving)||'N/A'],['Expected dry-off',isoDate(expectedDry)||'N/A']];els.consultFacts.innerHTML=facts.map(([a,b])=>`<div class="fact"><b>${safe(a)}</b><span>${safe(b)}</span></div>`).join('');
+  const facts=[['Veterinarian',vet],['Analysis season',r.seasonWindow.label],['Dairy company',clean(els.dairyCompany.value)||'N/A'],['Supply number',clean(els.supplyNumber.value)||'N/A'],['LIC / MyHerd',clean(els.ptptCode.value).toUpperCase()||'N/A'],['Heifers teat sealed?',clean(els.heifersSealed.value)||'N/A'],['Previous-season BMSCC',clean(els.bmsccPrevious.value)||'N/A'],['Current-season BMSCC',clean(els.bmsccCurrent.value)||'N/A'],['Current herd tests',currentTestDisplay],['Dry-period SCC comparison source',comparisonSource],['Peak cows',fmt(r.peak)],['First calvers',fmt(r.firstCalvers)],['SCC DCT threshold mode',r.useLaThreshold?`Two cut-offs: SA ≥ ${r.threshold}; LA ≥ ${r.laThreshold}`:`Single cut-off: antibiotic DCT ≥ ${r.threshold} (SA product)`],['Plan start of calving',isoDate(enteredStart||r.calvingStart)||'N/A'],['Expected mid-calving',isoDate(r.midCalving)||'N/A'],['Expected dry-off',isoDate(expectedDry)||'N/A']];els.consultFacts.innerHTML=facts.map(([a,b])=>`<div class="fact"><b>${safe(a)}</b><span>${safe(b)}</span></div>`).join('');
 
   els.dataQuality.innerHTML=[
     coverageBox('Pregnancy status',r.coverage.preg,r.cows.length,'Used for DCT/carryover classification'),
@@ -620,7 +626,7 @@ function renderResult(r){
   if(r.caseAnalysis.timing.matched)summary.push(`${fmt(early30)} of ${fmt(r.caseAnalysis.timing.matched)} cases with a usable calving-date match occurred within 30 days after calving; ${fmt(r.caseAnalysis.timing.unavailable)} case${r.caseAnalysis.timing.unavailable===1?' was':'s were'} unavailable for timing analysis.`);else summary.push('Case timing from calving is unavailable because no treatment cases could be matched to a usable season calving date.');
   if(r.transitionAvailable)summary.push(`Dry-period SCC outcome was calculable for ${fmt(r.transitionAvailable)} cows: ${fmt(r.transitionCounts['Cured'])} cured, ${fmt(r.transitionCounts['Retained Infection'])} retained infections, ${fmt(r.transitionCounts['New Infection'])} new infections and ${fmt(r.transitionCounts['Low SCC'])} remained low.`);else summary.push('Dry-period SCC cure/new/retained status could not be calculated from the supplied herd-test history.');
   if(r.coverage.preg < r.cows.length*0.95)summary.push(`Pregnancy status is available for ${fmt(r.coverage.preg)} of ${fmt(r.cows.length)} cows. The DCT order should be treated as provisional because empty cows cannot be reliably excluded where pregnancy status is missing.`);
-  summary.push(`Current DCT tube estimate: ${fmt(r.saDctTubes)} SA DCT tubes, ${fmt(r.laDctTubes)} LA DCT tubes (including clinical/subclinical cows), and ${fmt(r.sealantTubes)} teat sealant tubes across all cows receiving sealant.`);
+  summary.push(r.useLaThreshold?`Current DCT tube estimate: ${fmt(r.saDctTubes)} SA DCT tubes, ${fmt(r.laDctTubes)} LA DCT tubes (including clinical/subclinical cows), and ${fmt(r.sealantTubes)} teat sealant tubes across all cows receiving sealant.`:`Current DCT tube estimate: ${fmt(r.saDctTubes)} SA DCT tubes using the single-cutoff protocol, no LA DCT tubes, and ${fmt(r.sealantTubes)} teat sealant tubes across all cows receiving sealant.`);
   els.executiveSummary.innerHTML=summary.map(x=>`<div class="summary-point"><span>•</span><p>${safe(x)}</p></div>`).join('');
 
   renderMonthly(r.caseAnalysis.monthly);
@@ -629,12 +635,12 @@ function renderResult(r){
   const products=Object.entries(r.caseAnalysis.productCounts).sort((a,b)=>b[1]-a[1]);els.drugSummary.innerHTML=products.length?amrBarsHtml(products,r.caseAnalysis.antibioticRows.length)+`<div class="amr-legend"><span>${amrBadgeHtml({category:'green'})} first-line</span><span>${amrBadgeHtml({category:'yellow'})} restricted</span><span>${amrBadgeHtml({category:'red'})} critically important</span></div><p class="amr-note">NZVA traffic-light category by recognised active ingredient. Combination products use the highest recognised ingredient category. Unknown products remain Unclassified. ${safe(AMR_CATALOGUE_VERSION)}.</p>`+metricsHtml([['Antibiotic treatment rows',fmt(r.caseAnalysis.antibioticRows.length)],['NSAID treatment rows',fmt(r.caseAnalysis.nsaidRows.length)],['NSAID-paired case events',fmt(r.caseAnalysis.combo)]]):'<p class="na-copy">N/A — no antibiotic treatment products detected.</p>';
   const q=Object.entries(r.caseAnalysis.quarters).filter(([,n])=>n>0);els.quarterSummary.innerHTML=q.length?barsHtml(q,r.caseAnalysis.cases.length)+`<p class="context-note">Percentages use clinical case events as the denominator. A multi-quarter case is counted once under Multi.</p>`:'<p class="na-copy">N/A — no quarter information detected.</p>';
   if(r.sccVerification?.length){
-    const verificationRows=r.sccVerification.map(x=>`<tr><td><strong>${safe(x.label)}</strong></td><td>${fmt(x.tested)}</td><td>${fmt(x.missing)}</td><td>${fmt(x.belowThreshold)}</td><td>${fmt(x.shortActingBand)}</td><td>${fmt(x.longActingBand)}</td><td>${fmt(x.over500)}</td><td>${fmt(x.over1000)}</td></tr>`).join('');
+    const verificationRows=r.sccVerification.map(x=>r.useLaThreshold?`<tr><td><strong>${safe(x.label)}</strong></td><td>${fmt(x.tested)}</td><td>${fmt(x.missing)}</td><td>${fmt(x.belowThreshold)}</td><td>${fmt(x.shortActingBand)}</td><td>${fmt(x.longActingBand)}</td><td>${fmt(x.over500)}</td><td>${fmt(x.over1000)}</td></tr>`:`<tr><td><strong>${safe(x.label)}</strong></td><td>${fmt(x.tested)}</td><td>${fmt(x.missing)}</td><td>${fmt(x.belowThreshold)}</td><td>${fmt(x.shortActingBand)}</td><td>${fmt(x.over500)}</td><td>${fmt(x.over1000)}</td></tr>`).join('');
     const herdMap=state.herd?.map||{};
     const currentHeaders=(herdMap.scc||[]).slice(0,r.herdTests);
     const cowHeader=currentHeaders.map((h,i)=>`<th>${safe((herdMap.sccDates&&herdMap.sccDates[i])||h||`H/T ${i+1}`)}</th>`).join('');
     const cowRows=r.cows.map(c=>`<tr><td><strong>${safe(c.id)}</strong></td>${Array.from({length:r.herdTests},(_,i)=>{const v=c.scc[i];return`<td class="${v==null||v===0?'scc-missing-cell':''}">${v==null||v===0?'—':fmt(v)}</td>`}).join('')}</tr>`).join('');
-    els.sccVerification.innerHTML=`<div class="scc-verification-summary"><div class="table-wrap no-max"><table class="compact-table scc-verification-table"><thead><tr><th>Herd test</th><th>Cows with SCC</th><th>Missing / 0</th><th>&lt; ${fmt(r.threshold)}</th><th>≥ ${fmt(r.threshold)} and &lt; ${fmt(r.laThreshold)}</th><th>≥ ${fmt(r.laThreshold)}</th><th>&gt;500</th><th>&gt;1,000</th></tr></thead><tbody>${verificationRows}</tbody></table></div><p class="context-note"><strong>Verification bands:</strong> &lt;${fmt(r.threshold)} = sealant-only SCC band; ${fmt(r.threshold)} to &lt;${fmt(r.laThreshold)} = short-acting DCT SCC band; ≥${fmt(r.laThreshold)} = long-acting DCT SCC band. The three DCT bands are mutually exclusive and should add to “Cows with SCC”. &gt;500 and &gt;1,000 are additional high-SCC flags and are subsets of the ≥${fmt(r.laThreshold)} group where applicable. Blank and 0 SCC values are shown as unavailable.</p></div><details class="scc-source-details no-print"><summary>View individual cow SCC values imported from MINDA</summary><p class="context-note">This is the source-data verification view. Values are shown exactly as interpreted by the site for the selected current season; “—” means blank, zero or unavailable.</p><div class="table-wrap scc-source-table-wrap"><table class="compact-table scc-source-table"><thead><tr><th>Cow</th>${cowHeader}</tr></thead><tbody>${cowRows}</tbody></table></div></details>`;
+    els.sccVerification.innerHTML=`<div class="scc-verification-summary"><div class="table-wrap no-max"><table class="compact-table scc-verification-table"><thead>${r.useLaThreshold?`<tr><th>Herd test</th><th>Cows with SCC</th><th>Missing / 0</th><th>&lt; ${fmt(r.threshold)}</th><th>≥ ${fmt(r.threshold)} and &lt; ${fmt(r.laThreshold)}</th><th>≥ ${fmt(r.laThreshold)}</th><th>&gt;500</th><th>&gt;1,000</th></tr>`:`<tr><th>Herd test</th><th>Cows with SCC</th><th>Missing / 0</th><th>&lt; ${fmt(r.threshold)}</th><th>≥ ${fmt(r.threshold)} — antibiotic DCT</th><th>&gt;500</th><th>&gt;1,000</th></tr>`}</thead><tbody>${verificationRows}</tbody></table></div><p class="context-note"><strong>Verification bands:</strong> ${r.useLaThreshold?`&lt;${fmt(r.threshold)} = sealant-only SCC band; ${fmt(r.threshold)} to &lt;${fmt(r.laThreshold)} = short-acting DCT SCC band; ≥${fmt(r.laThreshold)} = long-acting DCT SCC band. The three DCT bands are mutually exclusive and should add to “Cows with SCC”.`:`&lt;${fmt(r.threshold)} = sealant-only SCC band; ≥${fmt(r.threshold)} = antibiotic DCT using the selected SA product. The two bands are mutually exclusive and should add to “Cows with SCC”.`} &gt;500 and &gt;1,000 are additional high-SCC flags. Blank and 0 SCC values are shown as unavailable.</p></div><details class="scc-source-details no-print"><summary>View individual cow SCC values imported from MINDA</summary><p class="context-note">This is the source-data verification view. Values are shown exactly as interpreted by the site for the selected current season; “—” means blank, zero or unavailable.</p><div class="table-wrap scc-source-table-wrap"><table class="compact-table scc-source-table"><thead><tr><th>Cow</th>${cowHeader}</tr></thead><tbody>${cowRows}</tbody></table></div></details>`;
   }else els.sccVerification.innerHTML='<p class="na-copy">N/A — no current-season SCC herd tests were available for verification.</p>';
   els.sccSummary.innerHTML=r.recent.length?barsHtml([['0–150',r.sccBuckets.b0_149],['150–500',r.sccBuckets.b150_500],['Over 500',r.sccBuckets.over500],['Over 1,000',r.sccBuckets.over1000]],r.recent.length)+metricsHtml([['Cows with latest SCC',fmt(r.recent.length)]])+`<p class="context-note">For threshold handling, an SCC of exactly 150 is counted in the 150–500 group. Over 1,000 is a subset of Over 500. SCC values of 0 are treated as unavailable rather than a true SCC result.</p>`:'<p class="na-copy">N/A — no usable latest herd-test SCC values.</p>';
   const transitionItems=[['Cured',r.transitionCounts['Cured']],['Retained infection',r.transitionCounts['Retained Infection']],['New infection',r.transitionCounts['New Infection']],['Remained low',r.transitionCounts['Low SCC']]];els.sccTransitions.innerHTML=r.transitionAvailable?barsHtml(transitionItems,r.transitionAvailable)+metricsHtml([['Usable comparisons',`${fmt(r.transitionAvailable)} / ${fmt(r.cows.length)}`],['Missed first post-calving H/T',fmt(r.transitionCounts['Missed H/T'])],['Pre-dry comparison unavailable',fmt(r.transitionCounts['Not available'])],['Threshold used',`${fmt(r.threshold)} ×1000`]]):'<p class="na-copy">N/A — pre-dry and first post-calving SCC values were not both available.</p>';
@@ -689,26 +695,34 @@ function renderResult(r){
 function renderDctSections(r){
   const order=[['Teat Sealant only',r.sealantOnly],['SA DCT/Sealant Combo',r.sa],['LA DCT/Sealant Combo',r.laBase],['Mastitis - Clinical',r.clinical],['Mastitis - Subclinical',r.subclinical],['Empty',r.dctCounts.Empty||0],['Absent from H/T',r.dctCounts['Absent from H/T (Culled/Carryover)']||0]];
   const saProduct=selectedDctProduct('SA'),laProduct=selectedDctProduct('LA');
-  const saCheck=productCheckSummary(r.cows,'SA',saProduct),laCheck=productCheckSummary(r.cows,'LA',laProduct);
-  els.dctSummary.innerHTML=barsHtml(order,r.cows.length)+`<p class="amr-note">SA / LA recommendation bands remain neutral because they describe treatment need rather than AMR category. Preferred product selection is checked separately against each cow's calculated dry-period timing.</p>`;
-  const selectedProducts=`<div class="dct-selected-products"><h4>Preferred products & dry-period check</h4>${productSummaryHtml('SA',saProduct,saCheck)}${productSummaryHtml('LA',laProduct,laCheck)}<p class="context-note">Timing uses the BCS + expected-calving dry-off calculation (or the 50-day fallback where BCS is missing). It is a safety flag only: confirm the current NZ product label and actual dry-off date before authorising treatment.</p></div>`;
-  els.dctOrder.innerHTML=`<div class="order-box"><h4>Order estimate</h4>${metricsHtml([['SA DCT combo cows',fmt(r.sa)],['LA DCT combo cows',fmt(r.laOrder),'Includes clinical/subclinical cows'],['Sealant-only cows',fmt(r.sealantOnly)],['Total sealant cows',fmt(r.sealantCows)],['Total sealant tubes',fmt(r.sealantTubes)],['Pregnant cows',fmt(r.pregnant)],['Pregnant SA combo',fmt(r.pregnantSa)],['Pregnant LA combo',fmt(r.pregnantLa)],['Pregnant sealant only',fmt(r.pregnantSealant)],['Empty heifers / carryover candidates',fmt(r.emptyHeifers)],['Pregnancy-data coverage',`${fmt(r.coverage.preg)} / ${fmt(r.cows.length)}`,r.coverage.preg<r.cows.length?'Order provisional where pregnancy is missing':'Complete']])}${selectedProducts}</div>`;
+  const saCheck=productCheckSummary(r.cows,'SA',saProduct,r.useLaThreshold),laCheck=productCheckSummary(r.cows,'LA',laProduct,r.useLaThreshold);
+  els.dctSummary.innerHTML=barsHtml(order,r.cows.length)+`<p class="amr-note">${r.useLaThreshold?'Two-cutoff mode is active: SCC results can allocate cows to SA or LA DCT bands.':'Single-cutoff mode is active: all cows requiring antibiotic DCT use the selected SA product; the LA threshold is ignored.'} Preferred product selection is checked separately against each cow's calculated dry-period timing.</p>`;
+  const selectedProducts=`<div class="dct-selected-products"><h4>Preferred products & dry-period check</h4>${productSummaryHtml('SA',saProduct,saCheck)}${r.useLaThreshold?productSummaryHtml('LA',laProduct,laCheck):'<div class="dct-selected-product neutral"><div><strong>LA DCT: not used for this herd</strong><span>Single-cutoff mode is active.</span></div></div>'}<p class="context-note">Timing uses the BCS + expected-calving dry-off calculation (or the 50-day fallback where BCS is missing). It is a safety flag only: confirm the current NZ product label and actual dry-off date before authorising treatment.</p></div>`;
+  els.dctOrder.innerHTML=`<div class="order-box"><h4>Order estimate</h4>${metricsHtml([['SA DCT combo cows',fmt(r.saOrder),r.useLaThreshold?'SCC SA band':'Includes all antibiotic-DCT cows in single-cutoff mode'],['LA DCT combo cows',fmt(r.laOrder),r.useLaThreshold?'Includes clinical/subclinical cows':'Not used — single-cutoff mode'],['Sealant-only cows',fmt(r.sealantOnly)],['Total sealant cows',fmt(r.sealantCows)],['Total sealant tubes',fmt(r.sealantTubes)],['Pregnant cows',fmt(r.pregnant)],['Pregnant SA combo',fmt(r.pregnantSa)],['Pregnant LA combo',fmt(r.pregnantLa)],['Pregnant sealant only',fmt(r.pregnantSealant)],['Empty heifers / carryover candidates',fmt(r.emptyHeifers)],['Pregnancy-data coverage',`${fmt(r.coverage.preg)} / ${fmt(r.cows.length)}`,r.coverage.preg<r.cows.length?'Order provisional where pregnancy is missing':'Complete']])}${selectedProducts}</div>`;
 }
 function updatePreReportProductStatus(){
-  const sa=selectedDctProduct('SA'),la=selectedDctProduct('LA');
+  const useLa=separateLaEnabled(),sa=selectedDctProduct('SA'),la=selectedDctProduct('LA');
   if(!els.preReportProductStatus)return;
-  if(sa&&la){
-    els.preReportProductStatus.textContent=`SA: ${sa.name} • LA: ${la.name}`;
+  if(sa&&(!useLa||la)){
+    els.preReportProductStatus.textContent=useLa?`SA: ${sa.name} • LA: ${la.name}`:`Single-cutoff herd • DCT product: ${sa.name}`;
     els.preReportProductStatus.classList.add('complete');
     els.setDctProductsBtn?.classList.add('products-set');
   }else{
     const missing=[];
     if(!sa)missing.push('SA');
-    if(!la)missing.push('LA');
+    if(useLa&&!la)missing.push('LA');
     els.preReportProductStatus.textContent=`${missing.join(' + ')} product${missing.length>1?'s':''} not set — CSV product fields will be blank where not selected.`;
     els.preReportProductStatus.classList.remove('complete');
     els.setDctProductsBtn?.classList.remove('products-set');
   }
+}
+function updateDctThresholdMode(){
+  const useLa=separateLaEnabled();
+  if(els.sccLa){els.sccLa.disabled=!useLa;els.sccLa.setAttribute('aria-disabled',String(!useLa));}
+  els.laThresholdField?.classList.toggle('disabled-mode',!useLa);
+  if(els.preferredLaProduct){els.preferredLaProduct.disabled=!useLa;els.preferredLaProduct.setAttribute('aria-disabled',String(!useLa));}
+  els.preferredLaProductField?.classList.toggle('disabled-mode',!useLa);
+  updatePreReportProductStatus();
 }
 function refreshPreferredProducts(){
   updatePreReportProductStatus();
@@ -724,7 +738,8 @@ els.setDctProductsBtn?.addEventListener('click',()=>{
 });
 els.preferredSaProduct?.addEventListener('change',refreshPreferredProducts);
 els.preferredLaProduct?.addEventListener('change',refreshPreferredProducts);
-updatePreReportProductStatus();
+els.useLaThreshold?.addEventListener('change',()=>{updateDctThresholdMode();if(state.result){try{renderResult(buildResult())}catch(e){state.result=null;els.report.classList.add('hidden');els.generateStatus.textContent='DCT threshold mode changed — generate the report again.';}}});
+updateDctThresholdMode();
 function renderCowTable(cows){
   const q=clean(els.cowSearch.value).toLowerCase(),filtered=cows.filter(c=>!q||[c.id,c.dct,c.advice,c.dryPeriod.status,c.dryPeriod.pre,c.dryPeriod.post,c.preg,c.dataNote,...c.mastaplex,...c.dairysmart].join(' ').toLowerCase().includes(q));els.cowCountText.textContent=`Showing ${filtered.length.toLocaleString()} of ${cows.length.toLocaleString()} cows`;
   const threshold=state.result?.threshold;
@@ -734,7 +749,7 @@ function renderCowTable(cows){
     const comparison=hasPair?`<div class="scc-status-explain"><strong>${safe(c.dryPeriod.pre)} → ${safe(c.dryPeriod.post)}</strong><span>cutoff ${safe(threshold)}</span></div>`:'';
     const clinicalMastitis=c.dct==='Mastitis - Clinical',subclinicalMastitis=c.dct==='Mastitis - Subclinical';
     const mastitisFlag=clinicalMastitis?'<span class="mastitis-history-flag clinical">CLINICAL MASTITIS THIS SEASON</span>':subclinicalMastitis?'<span class="mastitis-history-flag subclinical">SUBCLINICAL MASTITIS THIS SEASON</span>':'';
-    const baseDctDisplay=(clinicalMastitis||subclinicalMastitis)?`${mastitisFlag}<div class="dct-reason"><strong>LA DCT + sealant</strong><span>Reason: mastitis history</span></div>`:safe(c.dct);
+    const baseDctDisplay=(clinicalMastitis||subclinicalMastitis)?`${mastitisFlag}<div class="dct-reason"><strong>${state.result?.useLaThreshold?'LA':'SA'} DCT + sealant</strong><span>Reason: mastitis history</span></div>`:safe(c.dct);
     const selectedProduct=productForCow(c),productCheck=dryPeriodProductCheck(c,selectedProduct);
     const productDetail=selectedProduct?`<div class="cow-product-check ${safe(productCheck.status)}"><strong>${safe(selectedProduct.name)}</strong><span>${safe(productCheck.text)}</span></div>`:'';
     const dctDisplay=`${baseDctDisplay}${productDetail}`;
@@ -769,6 +784,8 @@ function resetForNewFarm(){
   if(els.herdTests){els.herdTests.disabled=false;els.herdTests.value='4';delete els.herdTests.dataset.userSet;}
   if(els.sccTs)els.sccTs.value='150';
   if(els.sccLa)els.sccLa.value='250';
+  if(els.useLaThreshold)els.useLaThreshold.checked=true;
+  updateDctThresholdMode();
   defaultCalvingStartFromSeason();
 
   // Clear the browser file inputs as well as the in-memory data so the same
@@ -794,14 +811,14 @@ function resetForNewFarm(){
 els.newFarmBtn?.addEventListener('click',resetForNewFarm);
 function exportCowRecommendations(){
   if(!state.result)return;
-  const needsSa=state.result.cows.some(c=>c.dct==='SA DCT/Sealant Combo');
-  const needsLa=state.result.cows.some(c=>['LA DCT/Sealant Combo','Mastitis - Clinical','Mastitis - Subclinical'].includes(c.dct));
+  const needsSa=state.result.cows.some(c=>c.dct==='SA DCT/Sealant Combo'||(!state.result.useLaThreshold&&['LA DCT/Sealant Combo','Mastitis - Clinical','Mastitis - Subclinical'].includes(c.dct)));
+  const needsLa=state.result.useLaThreshold&&state.result.cows.some(c=>['LA DCT/Sealant Combo','Mastitis - Clinical','Mastitis - Subclinical'].includes(c.dct));
   const missing=[];
   if(needsSa&&!selectedDctProduct('SA'))missing.push('SA');
   if(needsLa&&!selectedDctProduct('LA'))missing.push('LA');
   if(missing.length&&!window.confirm(`${missing.join(' and ')} preferred DCT product${missing.length>1?'s are':' is'} not selected. The CSV can still be exported, but the Selected DCT Product field will be blank for those cows. Export anyway?`))return;
-  const rows=[['Cow Tag','Latest SCC','Pre-dry SCC','First comparison SCC','SCC low/high cutoff','Pregnancy Diagnosis','Expected Calving Date','BCS','Individual DCT Recommendation','Selected DCT Product','Calculated Dry Period Days','Product Dry-period Threshold Days','Product Timing Check','Dry-off Advice','Dry-period SCC Status','Dry-period SCC comparison','Data Note','Mastaplex Result','DairySmart Result']];
-  for(const c of state.result.cows){const p=productForCow(c),check=dryPeriodProductCheck(c,p);rows.push([c.id,c.scc[0]??'',c.dryPeriod.pre??'',c.dryPeriod.post??'',state.result.threshold??'',c.preg,isoDate(c.expectedCalving),c.bcs??'',c.dct,p?.name||'',check.days??'',p?.thresholdDays??'',check.text||'',c.advice,c.dryPeriod.status,(c.dryPeriod.pre&&c.dryPeriod.post)?`${c.dryPeriod.pre} -> ${c.dryPeriod.post}`:'',c.dataNote,c.mastaplex.join('; '),c.dairysmart.join('; ')]);}
+  const rows=[['Cow Tag','Latest SCC','Pre-dry SCC','First comparison SCC','SCC antibiotic DCT cutoff','DCT threshold mode','LA DCT cutoff','Pregnancy Diagnosis','Expected Calving Date','BCS','Individual DCT Recommendation','Selected DCT Product','Calculated Dry Period Days','Product Dry-period Threshold Days','Product Timing Check','Dry-off Advice','Dry-period SCC Status','Dry-period SCC comparison','Data Note','Mastaplex Result','DairySmart Result']];
+  for(const c of state.result.cows){const p=productForCow(c),check=dryPeriodProductCheck(c,p);rows.push([c.id,c.scc[0]??'',c.dryPeriod.pre??'',c.dryPeriod.post??'',state.result.threshold??'',state.result.useLaThreshold?'Two cut-offs':'Single cut-off',state.result.useLaThreshold?(state.result.laThreshold??''):'',c.preg,isoDate(c.expectedCalving),c.bcs??'',c.dct,p?.name||'',check.days??'',p?.thresholdDays??'',check.text||'',c.advice,c.dryPeriod.status,(c.dryPeriod.pre&&c.dryPeriod.post)?`${c.dryPeriod.pre} -> ${c.dryPeriod.post}`:'',c.dataNote,c.mastaplex.join('; '),c.dairysmart.join('; ')]);}
   const csv='\uFEFF'+rows.map(r=>r.map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
@@ -814,7 +831,7 @@ function exportCowRecommendations(){
 els.csvBtn.addEventListener('click',exportCowRecommendations);
 
 function demoData(){
-  els.farmName.value='Demo Dairy';els.vetName.value='Dr Example';els.seasonYear.value=2025;els.peakCows.value=20;els.firstCalvers.value=5;els.sccTs.value=150;els.sccLa.value=250;els.herdTests.value=4;els.dairyCompany.value='Fonterra Co-operative Group';els.supplyNumber.value='12345';els.ptptCode.value='ABCD';els.heifersSealed.value='Y';els.bmsccPrevious.value=145;els.bmsccCurrent.value=128;els.calvingStart.value='2026-08-01';els.expectedDryOff.value='2026-05-20';updatePrescriptionFields();
+  els.farmName.value='Demo Dairy';els.vetName.value='Dr Example';els.seasonYear.value=2025;els.peakCows.value=20;els.firstCalvers.value=5;els.sccTs.value=150;els.sccLa.value=250;if(els.useLaThreshold)els.useLaThreshold.checked=true;updateDctThresholdMode();els.herdTests.value=4;els.dairyCompany.value='Fonterra Co-operative Group';els.supplyNumber.value='12345';els.ptptCode.value='ABCD';els.heifersSealed.value='Y';els.bmsccPrevious.value=145;els.bmsccCurrent.value=128;els.calvingStart.value='2026-08-01';els.expectedDryOff.value='2026-05-20';updatePrescriptionFields();
   const herd=Array.from({length:20},(_,i)=>({'Tag':String(101+i),'Animal-Year Born':i<5?2023:2021,'Calving date':new Date(2025,6,(i%20)+1),'BCS':[4.2,4.5,4.7,5,5.2][i%5],'Most recent H/T':[82,116,188,275,520,73,146,205,340,110,620,95,155,230,410,90,180,260,780,130][i],'2nd':[95,120,170,260,480,80,160,190,315,135,590,120,140,250,390,100,160,240,650,145][i],'3rd':[110,130,160,240,450,88,180,175,290,150,550,140,130,270,360,120,145,220,580,160][i],'4th':[120,140,175,220,430,95,190,165,280,160,510,145,120,260,330,125,140,210,560,170][i],'5th':[130,155,140,200,400,110,150,155,250,170,470,160,110,240,300,140,130,190,520,180][i],'Pregnancy Diagnosis':i===18?'Empty':'Pregnant','Expected Calving date':new Date(2026,6,(i%20)+1)}));
   const mastitis=[{'Cow Number':'103','Condition':'Mastitis - Clinical','Treatment Date':new Date(2025,7,12),'Quarter':'LF','Product':'Intracillin 1000 Milking Cow','Days':3},{'Cow Number':'103','Condition':'Mastitis - Clinical','Treatment Date':new Date(2025,7,12),'Quarter':'','Product':'Metacam 20mg/Ml For Injection','Days':1},{'Cow Number':'103','Condition':'Mastitis - Clinical','Treatment Date':new Date(2025,9,4),'Quarter':'LF','Product':'Intracillin 1000 Milking Cow','Days':3},{'Cow Number':'107','Condition':'Mastitis - Clinical','Treatment Date':new Date(2025,8,7),'Quarter':'RR','Product':'Intracillin 1000 Milking Cow','Days':5},{'Cow Number':'111','Condition':'Mastitis - Subclinical','Treatment Date':new Date(2025,10,10),'Quarter':'RF','Product':'Albiotic','Days':3},{'Cow Number':'111','Condition':'Mastitis - Subclinical','Treatment Date':new Date(2025,10,10),'Quarter':'','Product':'Metacam 20mg/Ml For Injection','Days':1}];
   const dct=[{'Cow Number':'101','Treatment Date':new Date(2025,4,20),'Product':'Dryzen'},{'Cow Number':'101','Treatment Date':new Date(2025,4,20),'Product':'Duramast DC 500'},{'Cow Number':'102','Treatment Date':new Date(2025,4,20),'Product':'Dryzen'},{'Cow Number':'102','Treatment Date':new Date(2025,4,20),'Product':'Quadrant DC'},{'Cow Number':'103','Treatment Date':new Date(2025,4,20),'Product':'Dryzen'},{'Cow Number':'107','Treatment Date':new Date(2025,4,20),'Product':'Dryzen'},{'Cow Number':'107','Treatment Date':new Date(2025,4,20),'Product':'Quadrant DC'}];const mp=[{'Cow Number':'103','Species':'Staph. aureus','Quarter':'LF','Sample Date':new Date(2025,7,13)},{'Cow Number':'107','Species':'Strep. uberis','Quarter':'RR','Sample Date':new Date(2025,8,8)},{'Cow Number':'111','Species':'CNS','Quarter':'RF','Sample Date':new Date(2025,10,11)},{'Cow Number':'102','Species':'E. coli','Quarter':'LR','Sample Date':new Date(2024,9,1)}];const ds=[{'WhenCaptured':new Date(2025,7,14),'CowNumber':'103','Teat':'Front Left','PathogenResult':'Staph. aureus','PathogenStatus':'Major, GPos, Contagious','FullDiagnosis':'S. aureus Heavy'},{'WhenCaptured':new Date(2025,8,9),'CowNumber':'107','Teat':'Back Right','PathogenResult':'Strep','PathogenStatus':'Major, GPos','FullDiagnosis':'Strep. uberis Heavy'}];
