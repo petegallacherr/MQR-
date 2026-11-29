@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#5c4b3a" />
-  <title>MQR & DCT Consult — Draft 0.7.30</title>
+  <title>MQR & DCT Consult — Draft 0.7.31</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="styles.css?v=0729" />
 </head>
@@ -15,7 +15,7 @@
       <h1>MQR & DCT Consult</h1>
       <p class="subtitle">Milk quality review, treatment analysis and dry cow consultation from farm data exports.</p>
     </div>
-    <span class="pill">Draft 0.7.30</span>
+    <span class="pill">Draft 0.7.31</span>
   </header>
 
   <main class="page-shell">
@@ -191,7 +191,16 @@
     <section class="card action-card">
       <div>
         <span class="step">3</span><h2>Generate consultation</h2>
-        <p>Builds the vet report, DCT order estimate and individual-cow recommendations.</p>
+        <p>Set the preferred dry-cow products first, then build the vet report, DCT order estimate and individual-cow recommendations.</p>
+      </div>
+      <div class="pre-report-product-step no-print">
+        <button id="setDctProductsBtn" class="button secondary" type="button" aria-expanded="false" aria-controls="preReportDctProducts">Set DCT products</button>
+        <span id="preReportProductStatus" class="product-step-status">Products not set — CSV product fields will be blank.</span>
+      </div>
+      <div id="preReportDctProducts" class="dct-product-controls pre-report-products hidden no-print" aria-label="Preferred DCT products">
+        <div class="dct-product-control-copy"><strong>Select preferred products for this herd</strong><span>These selections are carried into the report and the individual-cow CSV export. You can still generate the report if either product is not yet decided.</span></div>
+        <label><span>Preferred SA DCT product</span><select id="preferredSaProduct"><option value="">Select SA product</option><option value="duramast500">Duramast DC 500</option><option value="orbeninDryCow">Orbenin Dry Cow</option><option value="otherSa">Other — check label manually</option></select></label>
+        <label><span>Preferred LA DCT product</span><select id="preferredLaProduct"><option value="">Select LA product</option><option value="quadrant">Quadrant DC</option><option value="duramast600">Duramast DC 600</option><option value="cepravin">Cepravin Dry Cow</option><option value="otherLa">Other — check label manually</option></select></label>
       </div>
       <div class="generate-actions"><button id="generateBtn" class="button primary" type="button">Generate report</button><button id="viewReportBtn" class="button ghost hidden" type="button">View report ↓</button><span id="generateStatus" class="generate-status"></span></div>
     </section>
@@ -334,11 +343,6 @@
 
       <article class="report-card full-width dct-card">
         <div class="card-title-row"><div><h3>DCT consultation & order estimate</h3><p>Recommendations use pregnancy status, current-season SCC history and mastitis treatment history. Clinical/subclinical mastitis cows are included in the LA combination order estimate.</p></div></div>
-        <div class="dct-product-controls no-print" aria-label="Preferred DCT products">
-          <div class="dct-product-control-copy"><strong>Select preferred products after reviewing the herd</strong><span>The dry-period timing check updates immediately; no files need to be re-uploaded.</span></div>
-          <label><span>Preferred SA DCT product</span><select id="preferredSaProduct"><option value="">Select SA product</option><option value="duramast500">Duramast DC 500</option><option value="orbeninDryCow">Orbenin Dry Cow</option><option value="otherSa">Other — check label manually</option></select></label>
-          <label><span>Preferred LA DCT product</span><select id="preferredLaProduct"><option value="">Select LA product</option><option value="quadrant">Quadrant DC</option><option value="duramast600">Duramast DC 600</option><option value="cepravin">Cepravin Dry Cow</option><option value="otherLa">Other — check label manually</option></select></label>
-        </div>
         <div class="dct-layout">
           <div id="dctSummary"></div>
           <div id="dctOrder"></div>

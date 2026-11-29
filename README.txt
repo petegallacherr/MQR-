@@ -1,8 +1,8 @@
-MQR & DCT Consult — Draft 0.7.30
+MQR & DCT Consult — Draft 0.7.31
 
-Version 0.7.30
+Version 0.7.31
 
-0.7.30 changes:
+0.7.31 changes:
 - Built directly from the supplied 0.7.28 GitHub source.
 - Added optional DairySmart mastitis sample-results upload (CSV/XLS/XLSX).
 - Auto-detects DairySmart CowNumber, WhenCaptured, Teat, PathogenResult, PathogenStatus and FullDiagnosis fields.
@@ -69,7 +69,7 @@ Version 0.7.28
 - Service-worker cache bumped to v0724.
 
 
-Draft 0.7.30 additions
+Draft 0.7.31 additions
 - Added SCC data verification section to the report.
 - Shows every current-season herd-test date/heading and cow counts with usable SCC values.
 - Shows missing/0 SCC counts.
