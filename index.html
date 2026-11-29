@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#5c4b3a" />
-  <title>MQR & DCT Consult — Draft 0.7.28</title>
+  <title>MQR & DCT Consult — Draft 0.7.29</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=0728" />
+  <link rel="stylesheet" href="styles.css?v=0729" />
 </head>
 <body>
   <header class="topbar">
@@ -15,7 +15,7 @@
       <h1>MQR & DCT Consult</h1>
       <p class="subtitle">Milk quality review, treatment analysis and dry cow consultation from farm data exports.</p>
     </div>
-    <span class="pill">Draft 0.7.28</span>
+    <span class="pill">Draft 0.7.29</span>
   </header>
 
   <main class="page-shell">
@@ -28,7 +28,7 @@
         <span class="instructions-icon" aria-hidden="true">?</span>
         <span>
           <strong>First-time user guide</strong>
-          <small>What to export from MINDA / Mastaplex and how to use the report</small>
+          <small>What to export from MINDA / mastitis-testing and how to use the report</small>
         </span>
         <span class="instructions-toggle">Show / hide</span>
       </summary>
@@ -49,6 +49,7 @@
               <tr><td><strong>B · Treatment Register</strong><br><span class="required">Required</span></td><td>MINDA Treatment Register covering the review season. A full register containing non-mastitis treatments is safe to upload.</td><td>The app extracts mastitis records, groups multiple treatment rows for the same cow/date into clinical case events, and keeps NSAID-only records separate from the SMARTSAMM trigger percentage.</td></tr>
               <tr><td><strong>C · Previous DCT / ITS</strong><br><span class="optional">Optional</span></td><td>Previous dry-off MINDA Treatment Register containing dry-cow antibiotic and teat-sealant treatments.</td><td>Used to summarise previous DCT / sealant use and compare current-season mastitis outcomes. If omitted, those metrics are shown as unavailable.</td></tr>
               <tr><td><strong>D · Mastaplex / Mastatest</strong><br><span class="optional">Optional</span></td><td>Client culture-results export. It may contain more than one season.</td><td>Only results dated from 1 June to 31 May of the selected season are included. Out-of-season and undated results are excluded and reported in Data coverage.</td></tr>
+              <tr><td><strong>E · DairySmart</strong><br><span class="optional">Optional</span></td><td>DairySmart mastitis sample-results CSV/export. It may contain more than one season.</td><td>The app reads cow number, sample date, teat/quarter, pathogen result/status and diagnosis, then includes only results from the selected 1 June–31 May season.</td></tr>
             </tbody>
           </table>
         </div>
@@ -61,7 +62,7 @@
         </div>
 
         <h3>What comes out?</h3>
-        <p class="instructions-copy"><strong>Farmer PDF:</strong> herd-level mastitis trends, SMARTSAMM trigger comparison, treatment / AMR summaries, SCC outcomes, previous DCT / ITS, Mastaplex results and DCT order estimate. <strong>Individual-cow recommendations:</strong> remain on screen and are exported as a separate CSV; they are intentionally excluded from the farmer PDF.</p>
+        <p class="instructions-copy"><strong>Farmer PDF:</strong> herd-level mastitis trends, SMARTSAMM trigger comparison, treatment / AMR summaries, SCC outcomes, previous DCT / ITS, Mastaplex/DairySmart testing results and DCT order estimate. <strong>Individual-cow recommendations:</strong> remain on screen and are exported as a separate CSV; they are intentionally excluded from the farmer PDF.</p>
         <p class="instructions-copy subtle"><strong>Tip:</strong> if an upload status or Data coverage message does not look right, fix that before interpreting the clinical outputs. Unknown antimicrobial products are shown as <em>Unclassified</em> rather than assigned an AMR colour by guesswork.</p>
       </div>
     </details>
@@ -175,6 +176,13 @@
           <p>Mastaplex CSV/export for this client. The report automatically includes only results dated within the selected 1 June–31 May season, so multi-season exports are safe to upload. Undated results are excluded.</p>
           <label class="file-button">Choose file<input id="mastaplexFile" type="file" accept=".csv,.xlsx,.xls" /></label>
           <div id="mastaplexStatus" class="file-status neutral">No file loaded</div>
+        </article>
+        <article class="upload-card">
+          <div class="upload-number">E</div>
+          <h3>DairySmart <span class="optional">Optional</span></h3>
+          <p>DairySmart mastitis sample-results CSV/export. Cow number, sample date, teat, pathogen result/status and diagnosis are read automatically. Only results within the selected 1 June–31 May season are included.</p>
+          <label class="file-button">Choose file<input id="dairySmartFile" type="file" accept=".csv,.xlsx,.xls" /></label>
+          <div id="dairySmartStatus" class="file-status neutral">No file loaded</div>
         </article>
       </div>
       <div id="mappingPanel" class="mapping-panel hidden"></div>
@@ -307,6 +315,12 @@
         <div id="mastaplexSummary"></div>
       </article>
 
+      <article class="report-card full-width mastaplex-card">
+        <h3>DairySmart mastitis results</h3>
+        <p class="section-card-copy">Season-filtered DairySmart sample results, grouped by pathogen status with contagious and no-growth results shown separately.</p>
+        <div id="dairySmartSummary"></div>
+      </article>
+
       <article class="report-card full-width dct-card">
         <div class="card-title-row"><div><h3>DCT consultation & order estimate</h3><p>Recommendations use pregnancy status, current-season SCC history and mastitis treatment history. Clinical/subclinical mastitis cows are included in the LA combination order estimate.</p></div></div>
         <div class="dct-product-controls no-print" aria-label="Preferred DCT products">
@@ -351,7 +365,7 @@
         </div>
         <div class="table-wrap">
           <table id="cowTable">
-            <thead><tr><th>Tag</th><th>Latest SCC</th><th>Pre-dry SCC</th><th>First comparison SCC</th><th>Pregnancy</th><th>DCT advice</th><th>Dry-off advice</th><th>Dry-period SCC</th><th>Data completeness</th><th>Mastaplex</th></tr></thead>
+            <thead><tr><th>Tag</th><th>Latest SCC</th><th>Pre-dry SCC</th><th>First comparison SCC</th><th>Pregnancy</th><th>DCT advice</th><th>Dry-off advice</th><th>Dry-period SCC</th><th>Data completeness</th><th>Mastaplex</th><th>DairySmart</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -361,6 +375,6 @@
     </section>
   </main>
 
-  <script src="app.js?v=0728"></script>
+  <script src="app.js?v=0729"></script>
 </body>
 </html>

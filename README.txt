@@ -1,3 +1,20 @@
+MQR & DCT Consult — Draft 0.7.29
+
+Version 0.7.29
+
+0.7.29 changes:
+- Built directly from the supplied 0.7.28 GitHub source.
+- Added optional DairySmart mastitis sample-results upload (CSV/XLS/XLSX).
+- Auto-detects DairySmart CowNumber, WhenCaptured, Teat, PathogenResult, PathogenStatus and FullDiagnosis fields.
+- DairySmart results are restricted to the selected 1 June–31 May dairy season; out-of-season and undated results are excluded and shown in Data coverage.
+- Normalises DairySmart teat names to LF/RF/LR/RR.
+- Adds a DairySmart report section with contagious, Gram-positive, Gram-negative, no-growth and unclassified summaries plus sample-level detail.
+- Adds DairySmart results to the individual-cow table, search and recommendation CSV.
+- Mastaplex remains fully supported and independent; either or both testing sources may be supplied.
+- No SCC, mastitis-treatment, SMARTSAMM, DCT eligibility, preferred-product, tube-count or dry-period calculation changes.
+- Service-worker cache bumped to v0729.
+
+
 MQR & DCT Consult — Draft 0.7.28
 
 Version 0.7.28

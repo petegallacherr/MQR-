@@ -1,7 +1,7 @@
 'use strict';
 
-const state={herd:null,mastitis:null,dct:null,mastaplex:null,result:null};
-const ids=['farmName','vetName','seasonYear','herdTests','herdTestsGuard','peakCows','firstCalvers','sccTs','sccLa','dairyCompany','supplyNumber','ptptCode','heifersSealed','bmsccPrevious','bmsccCurrent','calvingStart','expectedDryOff','prescriptionStatus','herdFile','mastitisFile','dctFile','mastaplexFile','herdStatus','mastitisStatus','dctStatus','mastaplexStatus','mappingPanel','generateBtn','viewReportBtn','generateStatus','demoBtn','errorBox','report','reportTitle','reportMeta','consultFacts','dataQuality','kpis','executiveSummary','mastitisChart','mastitisChartTooltip','monthlyTable','caseTiming','caseSummary','drugSummary','sccSummary','sccTransitions','quarterSummary','mastaplexSummary','previousDctSummary','dctSummary','dctOrder','preferredSaProduct','preferredLaProduct','cowTable','cowCountText','cowSearch','cowCsvBtn','csvBtn','printBtn','newFarmBtn'];
+const state={herd:null,mastitis:null,dct:null,mastaplex:null,dairysmart:null,result:null};
+const ids=['farmName','vetName','seasonYear','herdTests','herdTestsGuard','peakCows','firstCalvers','sccTs','sccLa','dairyCompany','supplyNumber','ptptCode','heifersSealed','bmsccPrevious','bmsccCurrent','calvingStart','expectedDryOff','prescriptionStatus','herdFile','mastitisFile','dctFile','mastaplexFile','dairySmartFile','herdStatus','mastitisStatus','dctStatus','mastaplexStatus','dairySmartStatus','mappingPanel','generateBtn','viewReportBtn','generateStatus','demoBtn','errorBox','report','reportTitle','reportMeta','consultFacts','dataQuality','kpis','executiveSummary','mastitisChart','mastitisChartTooltip','monthlyTable','caseTiming','caseSummary','drugSummary','sccSummary','sccTransitions','quarterSummary','mastaplexSummary','dairySmartSummary','previousDctSummary','dctSummary','dctOrder','preferredSaProduct','preferredLaProduct','cowTable','cowCountText','cowSearch','cowCsvBtn','csvBtn','printBtn','newFarmBtn'];
 const els=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
 els.seasonYear.value=new Date().getFullYear()-1;
 function defaultCalvingStartFromSeason(){
@@ -102,6 +102,7 @@ function headerScore(row,kind){
   if(kind==='herd'){if(has('scc','herdtest','somatic'))score+=3;if(has('calving','pregnancy','bcs'))score+=2}
   if(kind==='mastitis'||kind==='dct'){if(has('treatment','product','remedy','medicine'))score+=3;if(has('date','condition','quarter','teat'))score+=2}
   if(kind==='mastaplex'){if(has('species','organism','growth','result','bacteria'))score+=4;if(has('quarter','sample','date'))score+=1}
+  if(kind==='dairysmart'){if(has('pathogenresult','pathogenstatus','fulldiagnosis'))score+=4;if(has('whencaptured','cownumber','teat'))score+=2}
   score+=Math.min(2,row.filter(x=>clean(x)).length/5);return score;
 }
 function matrixToObjects(matrix,kind){
@@ -214,15 +215,32 @@ function detectMastaplex(rows){
   if(!map.species&&h.length>=5)map.species=h[4];
   return map;
 }
-function confidence(kind,map){const req=kind==='herd'?['tag','scc']:kind==='mastaplex'?['tag','species','date']:['tag','date','drug'];return req.filter(k=>Array.isArray(map[k])?map[k].length:map[k]).length/req.length}
+function detectDairySmart(rows){
+  const h=headersOf(rows);
+  const map={
+    tag:findHeader(h,['CowNumber','Cow Number','Cow No','Tag','Animal ID'],['cownumber','cowno','tag','animalid']),
+    eid:findHeader(h,['CowEID','Cow EID','EID'],['coweid','eid']),
+    date:findHeader(h,['WhenCaptured','When Captured','Sample Date','Test Date','Date'],['whencaptured','sampledate','testdate','date']),
+    quarter:findHeader(h,['Teat','Quarter','Affected Quarter'],['teat','quarter']),
+    pathogen:findHeader(h,['PathogenResult','Pathogen Result','Result','Pathogen'],['pathogenresult','result','pathogen']),
+    status:findHeader(h,['PathogenStatus','Pathogen Status','Status'],['pathogenstatus','status']),
+    diagnosis:findHeader(h,['FullDiagnosis','Full Diagnosis','Diagnosis'],['fulldiagnosis','diagnosis']),
+    notes:findHeader(h,['Notes','Comment','Comments'],['notes','comment','comments']),
+    incubation:findHeader(h,['IncubationTimeDays','Incubation Time Days','Incubation'],['incubationtimedays','incubation']),
+    plateType:findHeader(h,['PlateType','Plate Type'],['platetype'])
+  };
+  return map;
+}
+function confidence(kind,map){const req=kind==='herd'?['tag','scc']:kind==='mastaplex'?['tag','species','date']:kind==='dairysmart'?['tag','date','pathogen','status']:['tag','date','drug'];return req.filter(k=>Array.isArray(map[k])?map[k].length:map[k]).length/req.length}
 function setStatus(kind,rows,map,name){
   const el=els[`${kind}Status`],c=confidence(kind,map);el.className=`file-status ${c>=.99?'good':c>=.5?'warn':'bad'}`;
   if(kind==='herd'&&map.sccAllDates?.length){const selected=(map.sccDates||[]).join(', ');el.textContent=`${rows.length.toLocaleString()} rows · ${map.sccAllDates.length} dated herd tests detected · using ${selected} · ${name}`}
   else if(kind==='mastaplex')el.textContent=`${rows.length.toLocaleString()} rows · ${c>=.99?'columns recognised':c>=.5?'check detected columns':'column match poor'} · date column: ${map.date||'NOT FOUND'} · ${name}`;
+  else if(kind==='dairysmart')el.textContent=`${rows.length.toLocaleString()} rows · ${c>=.99?'columns recognised':c>=.5?'check detected columns':'column match poor'} · date: ${map.date||'NOT FOUND'} · pathogen: ${map.pathogen||'NOT FOUND'} · ${name}`;
   else el.textContent=`${rows.length.toLocaleString()} rows · ${c>=.99?'columns recognised':c>=.5?'check detected columns':'column match poor'} · ${name}`;
   renderMappings();
 }
-function renderMappings(){const labels={herd:'Herd',mastitis:'Mastitis',dct:'DCT / ITS',mastaplex:'Mastaplex'};const items=[];for(const kind of Object.keys(labels)){const d=state[kind];if(!d)continue;const parts=Object.entries(d.map).filter(([k])=>!['sccAll'].includes(k)).map(([k,v])=>`${k}: ${Array.isArray(v)?v.join(', '):(v||'not found')}`);items.push(`<div class="mapping-row"><strong>${labels[kind]}:</strong><span>${safe(parts.join(' · '))}</span></div>`)}els.mappingPanel.innerHTML=items.join('');els.mappingPanel.classList.toggle('hidden',!items.length)}
+function renderMappings(){const labels={herd:'Herd',mastitis:'Mastitis',dct:'DCT / ITS',mastaplex:'Mastaplex',dairysmart:'DairySmart'};const items=[];for(const kind of Object.keys(labels)){const d=state[kind];if(!d)continue;const parts=Object.entries(d.map).filter(([k])=>!['sccAll'].includes(k)).map(([k,v])=>`${k}: ${Array.isArray(v)?v.join(', '):(v||'not found')}`);items.push(`<div class="mapping-row"><strong>${labels[kind]}:</strong><span>${safe(parts.join(' · '))}</span></div>`)}els.mappingPanel.innerHTML=items.join('');els.mappingPanel.classList.toggle('hidden',!items.length)}
 function syncHerdTestSafety(){
   const guard=els.herdTestsGuard,select=els.herdTests;
   if(!guard||!select)return;
@@ -240,8 +258,8 @@ function syncHerdTestSafety(){
   guard.className='herd-test-guard warn';
   guard.textContent=total?`Manual confirmation required: ${total} SCC/H/T columns detected. With ${chosen} current-season test${chosen===1?'':'s'}, ${pre?`“${pre}” will be used as the pre-dry comparison.`:'no separate pre-dry SCC column is available.'}`:'Manual confirmation required: dated SCC headings were not detected.';
 }
-async function handleFile(kind,file){if(!file)return;try{const rows=await readTabular(file,kind);if(!rows.length)throw new Error('No data rows found.');const map=kind==='herd'?detectHerd(rows):kind==='mastaplex'?detectMastaplex(rows):detectTreatment(rows);state[kind]={rows,map,name:file.name};if(kind==='herd'){delete els.herdTests.dataset.userSet;syncHerdTestSafety()}setStatus(kind,rows,map,file.name)}catch(e){const el=els[`${kind}Status`];el.className='file-status bad';el.textContent=e.message}}
-els.herdFile.addEventListener('change',e=>handleFile('herd',e.target.files[0]));els.mastitisFile.addEventListener('change',e=>handleFile('mastitis',e.target.files[0]));els.dctFile.addEventListener('change',e=>handleFile('dct',e.target.files[0]));els.mastaplexFile.addEventListener('change',e=>handleFile('mastaplex',e.target.files[0]));
+async function handleFile(kind,file){if(!file)return;try{const rows=await readTabular(file,kind);if(!rows.length)throw new Error('No data rows found.');const map=kind==='herd'?detectHerd(rows):kind==='mastaplex'?detectMastaplex(rows):kind==='dairysmart'?detectDairySmart(rows):detectTreatment(rows);state[kind]={rows,map,name:file.name};if(kind==='herd'){delete els.herdTests.dataset.userSet;syncHerdTestSafety()}setStatus(kind,rows,map,file.name)}catch(e){const el=els[`${kind}Status`];el.className='file-status bad';el.textContent=e.message}}
+els.herdFile.addEventListener('change',e=>handleFile('herd',e.target.files[0]));els.mastitisFile.addEventListener('change',e=>handleFile('mastitis',e.target.files[0]));els.dctFile.addEventListener('change',e=>handleFile('dct',e.target.files[0]));els.mastaplexFile.addEventListener('change',e=>handleFile('mastaplex',e.target.files[0]));els.dairySmartFile.addEventListener('change',e=>handleFile('dairysmart',e.target.files[0]));
 els.herdTests.addEventListener('change',()=>{els.herdTests.dataset.userSet='1';syncHerdTestSafety()});
 
 els.seasonYear.addEventListener('change',()=>{defaultCalvingStartFromSeason();updatePrescriptionFields();if(!state.herd)return;state.herd.map=detectHerd(state.herd.rows);delete els.herdTests.dataset.userSet;syncHerdTestSafety();setStatus('herd',state.herd.rows,state.herd.map,state.herd.name)});
@@ -363,6 +381,41 @@ function mastaplexGroup(result){
   return'Other / unclassified';
 }
 
+function dairySmartQuarter(v){
+  const s=clean(v).toLowerCase().replace(/[^a-z]/g,'');
+  const map={frontleft:'LF',leftfront:'LF',frontl:'LF',lf:'LF',frontright:'RF',rightfront:'RF',frontr:'RF',rf:'RF',backleft:'LR',rearleft:'LR',leftrear:'LR',leftback:'LR',lr:'LR',backright:'RR',rearright:'RR',rightrear:'RR',rightback:'RR',rr:'RR'};
+  return map[s]||clean(v);
+}
+function dairySmartGroup(rec){
+  const status=clean(rec.status).toLowerCase(),path=clean(rec.pathogen).toLowerCase(),diag=clean(rec.diagnosis).toLowerCase();
+  const all=`${status} ${path} ${diag}`;
+  if(/contagious/.test(status)||/staph\.?\s*aureus|s\.?\s*aureus/.test(all))return'Contagious';
+  if(/no growth|no significant isolate|no pathogens|nothing isolated/.test(all))return'No bacterial growth';
+  if(/gneg|gram\s*negative|e\.?\s*coli|serratia|klebsiella|pseudomonas|enterobacter/.test(all))return'Gram negative';
+  if(/gpos|gram\s*positive|strep|staph|cns|coagulase|enterococcus/.test(all))return'Gram positive';
+  return'Other / unclassified';
+}
+function indexDairySmart(data,seasonYear){
+  const byCow=new Map(),m=data?.map||{},records=[];
+  let recognised=0,inSeason=0,outOfSeason=0,undated=0,firstParsed=null,lastParsed=null;
+  for(const r of data?.rows||[]){
+    const id=clean(r[m.tag]),date=m.date?parseDate(r[m.date]):null;
+    const rec={id,eid:clean(r[m.eid]),date,quarter:dairySmartQuarter(r[m.quarter]),pathogen:clean(r[m.pathogen]),status:clean(r[m.status]),diagnosis:clean(r[m.diagnosis]),notes:clean(r[m.notes]),incubation:num(r[m.incubation]),plateType:clean(r[m.plateType])};
+    if(!id&&!rec.pathogen&&!rec.status&&!rec.diagnosis)continue;
+    recognised++;
+    if(!date){undated++;continue;}
+    if(!firstParsed||date<firstParsed)firstParsed=date;if(!lastParsed||date>lastParsed)lastParsed=date;
+    if(!inDairySeason(date,seasonYear)){outOfSeason++;continue;}
+    inSeason++;rec.group=dairySmartGroup(rec);records.push(rec);
+    if(id){if(!byCow.has(id))byCow.set(id,[]);byCow.get(id).push(rec);}
+  }
+  return{byCow,records,recognised,inSeason,outOfSeason,undated,dateHeader:m.date||'',firstParsed,lastParsed};
+}
+function dairySmartDisplay(rec){
+  const result=rec.pathogen||rec.diagnosis||rec.status||'Result pending / unclassified';
+  return [rec.quarter,result].filter(Boolean).join(' · ');
+}
+
 function dctAdvice(scc,preg,treatments,herdTests,ts,la){
   if(/empty/i.test(preg))return'Empty';
   if(scc[0]==null||scc[0]===0)return'Absent from H/T (Culled/Carryover)';
@@ -446,8 +499,8 @@ function buildResult(){
   const mastitisUndated=allMastitisRecords.filter(r=>!r.date).length;
   const mastitisOutOfSeason=allMastitisRecords.filter(r=>r.date&&!inDairySeason(r.date,seasonYear)).length;
   const mastitisRecords=allMastitisRecords.filter(r=>inDairySeason(r.date,seasonYear));
-  const mastitisByCow=indexByCow(mastitisRecords),dctRecords=treatmentRecords(state.dct,'dct'),mastaSeason=indexMastaplex(state.mastaplex,seasonYear),mastaIndex=mastaSeason.byCow;const cows=[];
-  for(const r of state.herd.rows){const id=clean(r[hm.tag]);if(!id)continue;const scc=(hm.scc||[]).map(h=>num(r[h]));const cow={id,yearBorn:Math.trunc(num(r[hm.yearBorn])??0),calving:parseDate(r[hm.calving]),bcs:num(r[hm.bcs]),preg:clean(r[hm.preg]),expectedCalving:parseDate(r[hm.expectedCalving]),scc,treatments:mastitisByCow.get(id)||[],mastaplex:mastaIndex.get(id)||[]};cow.dct=dctAdvice(scc,cow.preg,cow.treatments,herdTests,ts,la);cow.dryPeriod=dryPeriodStatus(scc,herdTests,ts);Object.assign(cow,dryOffTiming(cow,seasonYear));const missing=[];if(!cow.preg)missing.push('pregnancy');if(cow.bcs==null)missing.push('BCS');if(!/empty/i.test(cow.preg)&&!cow.expectedCalving)missing.push('expected calving');if(cow.scc.slice(0,herdTests).some(v=>v==null||v===0))missing.push('partial SCC');cow.dataNote=missing.join(', ');cows.push(cow)}
+  const mastitisByCow=indexByCow(mastitisRecords),dctRecords=treatmentRecords(state.dct,'dct'),mastaSeason=indexMastaplex(state.mastaplex,seasonYear),mastaIndex=mastaSeason.byCow,dairySmartSeason=indexDairySmart(state.dairysmart,seasonYear),dairySmartIndex=dairySmartSeason.byCow;const cows=[];
+  for(const r of state.herd.rows){const id=clean(r[hm.tag]);if(!id)continue;const scc=(hm.scc||[]).map(h=>num(r[h]));const cow={id,yearBorn:Math.trunc(num(r[hm.yearBorn])??0),calving:parseDate(r[hm.calving]),bcs:num(r[hm.bcs]),preg:clean(r[hm.preg]),expectedCalving:parseDate(r[hm.expectedCalving]),scc,treatments:mastitisByCow.get(id)||[],mastaplex:mastaIndex.get(id)||[],dairysmart:(dairySmartIndex.get(id)||[]).map(dairySmartDisplay)};cow.dct=dctAdvice(scc,cow.preg,cow.treatments,herdTests,ts,la);cow.dryPeriod=dryPeriodStatus(scc,herdTests,ts);Object.assign(cow,dryOffTiming(cow,seasonYear));const missing=[];if(!cow.preg)missing.push('pregnancy');if(cow.bcs==null)missing.push('BCS');if(!/empty/i.test(cow.preg)&&!cow.expectedCalving)missing.push('expected calving');if(cow.scc.slice(0,herdTests).some(v=>v==null||v===0))missing.push('partial SCC');cow.dataNote=missing.join(', ');cows.push(cow)}
   const herdById=new Map(cows.map(c=>[c.id,c])),peak=num(els.peakCows.value)||cows.length,firstCalvers=num(els.firstCalvers.value)||cows.filter(c=>c.yearBorn===seasonYear-2).length,recent=cows.map(c=>c.scc[0]).filter(x=>x!=null&&x>0),sccBuckets={b0_149:0,b150_500:0,over500:0,over1000:0};for(const x of recent){if(x<150)sccBuckets.b0_149++;else if(x<=500)sccBuckets.b150_500++;else sccBuckets.over500++;if(x>1000)sccBuckets.over1000++}
   const dctCounts={};for(const c of cows)dctCounts[c.dct]=(dctCounts[c.dct]||0)+1;const clinical=dctCounts['Mastitis - Clinical']||0,subclinical=dctCounts['Mastitis - Subclinical']||0,sealantOnly=dctCounts['Teat Sealant only']||0,sa=dctCounts['SA DCT/Sealant Combo']||0,laBase=dctCounts['LA DCT/Sealant Combo']||0,laOrder=laBase+clinical+subclinical,sealantCows=sealantOnly+sa+laOrder,sealantTubes=sealantCows*4,saDctTubes=sa*4,laDctTubes=laOrder*4;const pregnant=cows.filter(c=>/pregnant/i.test(c.preg)).length;const pregnantSa=cows.filter(c=>/pregnant/i.test(c.preg)&&c.dct==='SA DCT/Sealant Combo').length;const pregnantLa=cows.filter(c=>/pregnant/i.test(c.preg)&&['LA DCT/Sealant Combo','Mastitis - Clinical','Mastitis - Subclinical'].includes(c.dct)).length;const pregnantSealant=cows.filter(c=>/pregnant/i.test(c.preg)&&c.dct==='Teat Sealant only').length;const emptyHeifers=cows.filter(c=>/empty/i.test(c.preg)&&c.yearBorn===seasonYear-2).length;
   const caseAnalysis=buildCaseAnalysis(mastitisRecords,herdById,seasonYear,peak,firstCalvers);
@@ -470,9 +523,10 @@ function buildResult(){
   const prevComboMastitis=[...prevComboCurrent].filter(id=>currentSeasonMastitisCows.has(id)).length;
   const prevSealantOnlyMastitis=[...prevSealantOnlyCurrent].filter(id=>currentSeasonMastitisCows.has(id)).length;
   const species={},mastaplexGroups={'Gram positive':{},'Gram negative':{},'No bacterial growth':{},'Mixed / contaminated':{},'Other / unclassified':{}};for(const arr of mastaIndex.values())for(const s of arr){species[s]=(species[s]||0)+1;const g=mastaplexGroup(s);mastaplexGroups[g][s]=(mastaplexGroups[g][s]||0)+1;}
+  const dairySmartPathogens={},dairySmartGroups={'Gram positive':{},'Gram negative':{},'Contagious':{},'No bacterial growth':{},'Other / unclassified':{}};for(const rec of dairySmartSeason.records){const label=rec.pathogen||rec.diagnosis||rec.status||'Pending / unclassified';dairySmartPathogens[label]=(dairySmartPathogens[label]||0)+1;const g=rec.group||'Other / unclassified';dairySmartGroups[g][label]=(dairySmartGroups[g][label]||0)+1;}
   const expectedDates=cows.map(c=>c.expectedCalving).filter(Boolean),calvingStart=expectedDates.length?new Date(Math.min(...expectedDates.map(d=>d.getTime()))):null,midCalving=median(expectedDates);
-  const coverage={preg:cows.filter(c=>c.preg).length,bcs:cows.filter(c=>c.bcs!=null).length,expected:cows.filter(c=>c.expectedCalving).length,latestScc:recent.length,transition:transitionAvailable,caseCalving:caseAnalysis.timing.matched,caseTotal:caseAnalysis.cases.length,mastitisRecognised:allMastitisRecords.length,mastitisInSeason:mastitisRecords.length,mastitisOutOfSeason,mastitisUndated,dctLoaded:!!state.dct,mastaplexLoaded:!!state.mastaplex,mastaplexRecognised:mastaSeason.recognised,mastaplexInSeason:mastaSeason.inSeason,mastaplexOutOfSeason:mastaSeason.outOfSeason,mastaplexUndated:mastaSeason.undated,mastaplexDateHeader:mastaSeason.dateHeader,mastaplexFirstParsed:mastaSeason.firstParsed,mastaplexLastParsed:mastaSeason.lastParsed};
-  return{cows,peak,firstCalvers,recent,sccBuckets,dctCounts,clinical,subclinical,sealantOnly,sa,laBase,laOrder,sealantCows,sealantTubes,saDctTubes,laDctTubes,pregnant,pregnantSa,pregnantLa,pregnantSealant,emptyHeifers,caseAnalysis,transitionCounts,transitionAvailable,dctRecords,prevProducts,prevCowDct,prevCowSeal,prevComboCurrent,prevSealantOnlyCurrent,prevComboMastitis,prevSealantOnlyMastitis,species,mastaplexGroups,calvingStart,midCalving,coverage,seasonWindow,herdTests,threshold:ts,laThreshold:la};
+  const coverage={preg:cows.filter(c=>c.preg).length,bcs:cows.filter(c=>c.bcs!=null).length,expected:cows.filter(c=>c.expectedCalving).length,latestScc:recent.length,transition:transitionAvailable,caseCalving:caseAnalysis.timing.matched,caseTotal:caseAnalysis.cases.length,mastitisRecognised:allMastitisRecords.length,mastitisInSeason:mastitisRecords.length,mastitisOutOfSeason,mastitisUndated,dctLoaded:!!state.dct,mastaplexLoaded:!!state.mastaplex,mastaplexRecognised:mastaSeason.recognised,mastaplexInSeason:mastaSeason.inSeason,mastaplexOutOfSeason:mastaSeason.outOfSeason,mastaplexUndated:mastaSeason.undated,mastaplexDateHeader:mastaSeason.dateHeader,mastaplexFirstParsed:mastaSeason.firstParsed,mastaplexLastParsed:mastaSeason.lastParsed,dairySmartLoaded:!!state.dairysmart,dairySmartRecognised:dairySmartSeason.recognised,dairySmartInSeason:dairySmartSeason.inSeason,dairySmartOutOfSeason:dairySmartSeason.outOfSeason,dairySmartUndated:dairySmartSeason.undated,dairySmartDateHeader:dairySmartSeason.dateHeader,dairySmartFirstParsed:dairySmartSeason.firstParsed,dairySmartLastParsed:dairySmartSeason.lastParsed};
+  return{cows,peak,firstCalvers,recent,sccBuckets,dctCounts,clinical,subclinical,sealantOnly,sa,laBase,laOrder,sealantCows,sealantTubes,saDctTubes,laDctTubes,pregnant,pregnantSa,pregnantLa,pregnantSealant,emptyHeifers,caseAnalysis,transitionCounts,transitionAvailable,dctRecords,prevProducts,prevCowDct,prevCowSeal,prevComboCurrent,prevSealantOnlyCurrent,prevComboMastitis,prevSealantOnlyMastitis,species,mastaplexGroups,dairySmartPathogens,dairySmartGroups,dairySmartRecords:dairySmartSeason.records,calvingStart,midCalving,coverage,seasonWindow,herdTests,threshold:ts,laThreshold:la};
 }
 
 function metricsHtml(items){return`<div class="metric-list">${items.map(([a,b,c])=>`<div class="metric-row"><span class="metric-name">${safe(a)}</span><span class="metric-value"><strong>${safe(b)}</strong>${c?`<small>${safe(c)}</small>`:''}</span></div>`).join('')}</div>`}
@@ -537,7 +591,8 @@ function renderResult(r){
     coverageBox('Case-to-calving match',r.coverage.caseCalving,r.coverage.caseTotal,'Unmatched cases remain in season totals'),
     coverageBox('Mastitis rows in selected season',r.coverage.mastitisInSeason,r.coverage.mastitisRecognised,`${fmt(r.coverage.mastitisOutOfSeason)} outside ${r.seasonWindow.label}; ${fmt(r.coverage.mastitisUndated)} undated excluded`),
     coverageBox('Previous DCT / ITS',r.coverage.dctLoaded?'Loaded':'Not supplied',null,'Optional'),
-    r.coverage.mastaplexLoaded?coverageBox('Mastaplex results in selected season',r.coverage.mastaplexInSeason,r.coverage.mastaplexRecognised,`${fmt(r.coverage.mastaplexOutOfSeason)} outside ${r.seasonWindow.label}; ${fmt(r.coverage.mastaplexUndated)} undated excluded · date column: ${r.coverage.mastaplexDateHeader||'not detected'}${r.coverage.mastaplexFirstParsed?` · parsed range ${isoDate(r.coverage.mastaplexFirstParsed)}–${isoDate(r.coverage.mastaplexLastParsed)}`:''}`):coverageBox('Mastaplex','Not supplied',null,'Optional')
+    r.coverage.mastaplexLoaded?coverageBox('Mastaplex results in selected season',r.coverage.mastaplexInSeason,r.coverage.mastaplexRecognised,`${fmt(r.coverage.mastaplexOutOfSeason)} outside ${r.seasonWindow.label}; ${fmt(r.coverage.mastaplexUndated)} undated excluded · date column: ${r.coverage.mastaplexDateHeader||'not detected'}${r.coverage.mastaplexFirstParsed?` · parsed range ${isoDate(r.coverage.mastaplexFirstParsed)}–${isoDate(r.coverage.mastaplexLastParsed)}`:''}`):coverageBox('Mastaplex','Not supplied',null,'Optional'),
+    r.coverage.dairySmartLoaded?coverageBox('DairySmart results in selected season',r.coverage.dairySmartInSeason,r.coverage.dairySmartRecognised,`${fmt(r.coverage.dairySmartOutOfSeason)} outside ${r.seasonWindow.label}; ${fmt(r.coverage.dairySmartUndated)} undated excluded · date column: ${r.coverage.dairySmartDateHeader||'not detected'}${r.coverage.dairySmartFirstParsed?` · parsed range ${isoDate(r.coverage.dairySmartFirstParsed)}–${isoDate(r.coverage.dairySmartLastParsed)}`:''}`):coverageBox('DairySmart','Not supplied',null,'Optional')
   ].join('');
 
   const seasonCases=r.caseAnalysis.cases.length,over500=r.sccBuckets.over500,monthsOverRows=r.caseAnalysis.monthly.filter(x=>x.overTrigger),monthsOver=monthsOverRows.length,monthsOverNames=monthsOverRows.map(x=>x.name),early30=r.caseAnalysis.timing.d0_7+r.caseAnalysis.timing.d8_30;
@@ -590,6 +645,21 @@ function renderResult(r){
     }else els.mastaplexSummary.innerHTML=`<p class="na-copy">Mastaplex file loaded, but no cultured-growth results fell within ${safe(r.seasonWindow.label)}.</p><p class="context-note">Date column used: <strong>${safe(r.coverage.mastaplexDateHeader||'not detected')}</strong>. ${r.coverage.mastaplexFirstParsed?`Parsed date range: ${safe(isoDate(r.coverage.mastaplexFirstParsed))}–${safe(isoDate(r.coverage.mastaplexLastParsed))}. `:''}${fmt(r.coverage.mastaplexOutOfSeason)} result${r.coverage.mastaplexOutOfSeason===1?' was':'s were'} outside the selected season and ${fmt(r.coverage.mastaplexUndated)} result${r.coverage.mastaplexUndated===1?' was':'s were'} undated; these were excluded.</p>`;
   }else els.mastaplexSummary.innerHTML='<p class="na-copy">N/A — Mastaplex data not supplied.</p>';
 
+  if(state.dairysmart){
+    if(r.coverage.dairySmartInSeason){
+      const gp=Object.entries(r.dairySmartGroups['Gram positive']||{}).sort((a,b)=>b[1]-a[1]);
+      const gn=Object.entries(r.dairySmartGroups['Gram negative']||{}).sort((a,b)=>b[1]-a[1]);
+      const contagious=Object.entries(r.dairySmartGroups['Contagious']||{}).sort((a,b)=>b[1]-a[1]);
+      const noGrowth=Object.entries(r.dairySmartGroups['No bacterial growth']||{}).sort((a,b)=>b[1]-a[1]);
+      const other=Object.entries(r.dairySmartGroups['Other / unclassified']||{}).sort((a,b)=>b[1]-a[1]);
+      const total=r.coverage.dairySmartInSeason,contN=contagious.reduce((a,x)=>a+x[1],0),gpN=gp.reduce((a,x)=>a+x[1],0),gnN=gn.reduce((a,x)=>a+x[1],0),ngN=noGrowth.reduce((a,x)=>a+x[1],0);
+      const dsMetrics=metricsHtml([['Samples in selected season',fmt(total)],['Contagious results',fmt(contN)],['Other Gram-positive results',fmt(gpN)],['Gram-negative results',fmt(gnN)],['No pathogen / no growth',fmt(ngN)]]);
+      const block=(title,items,cls)=>`<section class="mastaplex-group ${cls}"><h4>${safe(title)}</h4>${items.length?barsHtml(items,Math.max(1,total)):'<p class="na-copy">None detected.</p>'}</section>`;
+      const detailRows=r.dairySmartRecords.slice().sort((a,b)=>b.date-a.date).map(x=>`<tr><td>${safe(isoDate(x.date))}</td><td>${safe(x.id||'—')}</td><td>${safe(x.quarter||'—')}</td><td>${safe(x.pathogen||'—')}</td><td>${safe(x.status||'—')}</td><td>${safe(x.diagnosis||'—')}</td></tr>`).join('');
+      els.dairySmartSummary.innerHTML=`<div class="mastaplex-overview">${dsMetrics}</div><div class="mastaplex-group-grid">${block('Contagious results',contagious,'gram-positive')}${block('Gram-negative results',gn,'gram-negative')}${block('Other Gram-positive results',gp,'gram-positive')}${block('No growth / other', [...noGrowth,...other].sort((a,b)=>b[1]-a[1]),'other-results')}</div><div class="table-wrap dairy-smart-table-wrap"><table class="compact-table"><thead><tr><th>Date</th><th>Cow</th><th>Quarter</th><th>Pathogen</th><th>Status</th><th>Diagnosis</th></tr></thead><tbody>${detailRows}</tbody></table></div><p class="context-note">Only DairySmart results dated within ${safe(r.seasonWindow.label)} are included. DairySmart PathogenStatus is used where available; Staph. aureus is also treated as contagious. Teat names are normalised to LF/RF/LR/RR. ${fmt(r.coverage.dairySmartOutOfSeason)} result${r.coverage.dairySmartOutOfSeason===1?' was':'s were'} outside the selected season and ${fmt(r.coverage.dairySmartUndated)} result${r.coverage.dairySmartUndated===1?' was':'s were'} undated; these were excluded.</p>`;
+    }else els.dairySmartSummary.innerHTML=`<p class="na-copy">DairySmart file loaded, but no sample results fell within ${safe(r.seasonWindow.label)}.</p><p class="context-note">Date column used: <strong>${safe(r.coverage.dairySmartDateHeader||'not detected')}</strong>. ${fmt(r.coverage.dairySmartOutOfSeason)} result${r.coverage.dairySmartOutOfSeason===1?' was':'s were'} outside the selected season and ${fmt(r.coverage.dairySmartUndated)} result${r.coverage.dairySmartUndated===1?' was':'s were'} undated; these were excluded.</p>`;
+  }else els.dairySmartSummary.innerHTML='<p class="na-copy">N/A — DairySmart data not supplied.</p>';
+
   renderDctSections(r);
   renderCowTable(r.cows);els.report.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -609,7 +679,7 @@ function refreshPreferredProducts(){
 els.preferredSaProduct?.addEventListener('change',refreshPreferredProducts);
 els.preferredLaProduct?.addEventListener('change',refreshPreferredProducts);
 function renderCowTable(cows){
-  const q=clean(els.cowSearch.value).toLowerCase(),filtered=cows.filter(c=>!q||[c.id,c.dct,c.advice,c.dryPeriod.status,c.dryPeriod.pre,c.dryPeriod.post,c.preg,c.dataNote,...c.mastaplex].join(' ').toLowerCase().includes(q));els.cowCountText.textContent=`Showing ${filtered.length.toLocaleString()} of ${cows.length.toLocaleString()} cows`;
+  const q=clean(els.cowSearch.value).toLowerCase(),filtered=cows.filter(c=>!q||[c.id,c.dct,c.advice,c.dryPeriod.status,c.dryPeriod.pre,c.dryPeriod.post,c.preg,c.dataNote,...c.mastaplex,...c.dairysmart].join(' ').toLowerCase().includes(q));els.cowCountText.textContent=`Showing ${filtered.length.toLocaleString()} of ${cows.length.toLocaleString()} cows`;
   const threshold=state.result?.threshold;
   els.cowTable.querySelector('tbody').innerHTML=filtered.map(c=>{
     const tone=c.dryPeriod.status==='Cured'||c.dryPeriod.status==='Low SCC'?'good':c.dryPeriod.status==='Retained Infection'||c.dryPeriod.status==='New Infection'?'warn':'neutral';
@@ -621,7 +691,7 @@ function renderCowTable(cows){
     const selectedProduct=productForCow(c),productCheck=dryPeriodProductCheck(c,selectedProduct);
     const productDetail=selectedProduct?`<div class="cow-product-check ${safe(productCheck.status)}"><strong>${safe(selectedProduct.name)}</strong><span>${safe(productCheck.text)}</span></div>`:'';
     const dctDisplay=`${baseDctDisplay}${productDetail}`;
-    return`<tr><td><span class="tag">${safe(c.id)}</span></td><td>${c.scc[0]??''}</td><td>${c.dryPeriod.pre??''}</td><td>${c.dryPeriod.post??''}</td><td>${safe(c.preg||'N/A')}</td><td>${dctDisplay}</td><td>${safe(c.advice)}</td><td>${statusBadge(c.dryPeriod.status,tone)}${comparison}</td><td>${safe(c.dataNote||'—')}</td><td>${safe(c.mastaplex.join(', '))}</td></tr>`
+    return`<tr><td><span class="tag">${safe(c.id)}</span></td><td>${c.scc[0]??''}</td><td>${c.dryPeriod.pre??''}</td><td>${c.dryPeriod.post??''}</td><td>${safe(c.preg||'N/A')}</td><td>${dctDisplay}</td><td>${safe(c.advice)}</td><td>${statusBadge(c.dryPeriod.status,tone)}${comparison}</td><td>${safe(c.dataNote||'—')}</td><td>${safe(c.mastaplex.join(', '))}</td><td>${safe(c.dairysmart.join(', '))}</td></tr>`
   }).join('');
 }
 els.cowSearch.addEventListener('input',()=>state.result&&renderCowTable(state.result.cows));
@@ -637,7 +707,7 @@ function resetForNewFarm(){
   const confirmed=window.confirm('Start a new report? Current farm details, uploaded files and generated results will be cleared.');
   if(!confirmed)return;
 
-  state.herd=null;state.mastitis=null;state.dct=null;state.mastaplex=null;state.result=null;
+  state.herd=null;state.mastitis=null;state.dct=null;state.mastaplex=null;state.dairysmart=null;state.result=null;
 
   // Reset consult inputs to a clean new-farm state while retaining the agreed defaults.
   const clearIds=['farmName','vetName','peakCows','firstCalvers','dairyCompany','supplyNumber','ptptCode','bmsccPrevious','bmsccCurrent','expectedDryOff'];
@@ -653,8 +723,8 @@ function resetForNewFarm(){
 
   // Clear the browser file inputs as well as the in-memory data so the same
   // filename can be selected again for the next client if necessary.
-  for(const id of ['herdFile','mastitisFile','dctFile','mastaplexFile'])if(els[id])els[id].value='';
-  for(const kind of ['herd','mastitis','dct','mastaplex']){
+  for(const id of ['herdFile','mastitisFile','dctFile','mastaplexFile','dairySmartFile'])if(els[id])els[id].value='';
+  for(const kind of ['herd','mastitis','dct','mastaplex','dairysmart']){
     const el=els[`${kind}Status`];
     if(el){el.className='file-status neutral';el.textContent='No file loaded';}
   }
@@ -674,8 +744,8 @@ function resetForNewFarm(){
 els.newFarmBtn?.addEventListener('click',resetForNewFarm);
 function exportCowRecommendations(){
   if(!state.result)return;
-  const rows=[['Cow Tag','Latest SCC','Pre-dry SCC','First comparison SCC','SCC low/high cutoff','Pregnancy Diagnosis','Expected Calving Date','BCS','Individual DCT Recommendation','Selected DCT Product','Calculated Dry Period Days','Product Dry-period Threshold Days','Product Timing Check','Dry-off Advice','Dry-period SCC Status','Dry-period SCC comparison','Data Note','Mastaplex Result']];
-  for(const c of state.result.cows){const p=productForCow(c),check=dryPeriodProductCheck(c,p);rows.push([c.id,c.scc[0]??'',c.dryPeriod.pre??'',c.dryPeriod.post??'',state.result.threshold??'',c.preg,isoDate(c.expectedCalving),c.bcs??'',c.dct,p?.name||'',check.days??'',p?.thresholdDays??'',check.text||'',c.advice,c.dryPeriod.status,(c.dryPeriod.pre&&c.dryPeriod.post)?`${c.dryPeriod.pre} -> ${c.dryPeriod.post}`:'',c.dataNote,c.mastaplex.join('; ')]);}
+  const rows=[['Cow Tag','Latest SCC','Pre-dry SCC','First comparison SCC','SCC low/high cutoff','Pregnancy Diagnosis','Expected Calving Date','BCS','Individual DCT Recommendation','Selected DCT Product','Calculated Dry Period Days','Product Dry-period Threshold Days','Product Timing Check','Dry-off Advice','Dry-period SCC Status','Dry-period SCC comparison','Data Note','Mastaplex Result','DairySmart Result']];
+  for(const c of state.result.cows){const p=productForCow(c),check=dryPeriodProductCheck(c,p);rows.push([c.id,c.scc[0]??'',c.dryPeriod.pre??'',c.dryPeriod.post??'',state.result.threshold??'',c.preg,isoDate(c.expectedCalving),c.bcs??'',c.dct,p?.name||'',check.days??'',p?.thresholdDays??'',check.text||'',c.advice,c.dryPeriod.status,(c.dryPeriod.pre&&c.dryPeriod.post)?`${c.dryPeriod.pre} -> ${c.dryPeriod.post}`:'',c.dataNote,c.mastaplex.join('; '),c.dairysmart.join('; ')]);}
   const csv='\uFEFF'+rows.map(r=>r.map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
@@ -691,8 +761,8 @@ function demoData(){
   els.farmName.value='Demo Dairy';els.vetName.value='Dr Example';els.seasonYear.value=2025;els.peakCows.value=20;els.firstCalvers.value=5;els.sccTs.value=150;els.sccLa.value=250;els.herdTests.value=4;els.dairyCompany.value='Fonterra Co-operative Group';els.supplyNumber.value='12345';els.ptptCode.value='ABCD';els.heifersSealed.value='Y';els.bmsccPrevious.value=145;els.bmsccCurrent.value=128;els.calvingStart.value='2026-08-01';els.expectedDryOff.value='2026-05-20';updatePrescriptionFields();
   const herd=Array.from({length:20},(_,i)=>({'Tag':String(101+i),'Animal-Year Born':i<5?2023:2021,'Calving date':new Date(2025,6,(i%20)+1),'BCS':[4.2,4.5,4.7,5,5.2][i%5],'Most recent H/T':[82,116,188,275,520,73,146,205,340,110,620,95,155,230,410,90,180,260,780,130][i],'2nd':[95,120,170,260,480,80,160,190,315,135,590,120,140,250,390,100,160,240,650,145][i],'3rd':[110,130,160,240,450,88,180,175,290,150,550,140,130,270,360,120,145,220,580,160][i],'4th':[120,140,175,220,430,95,190,165,280,160,510,145,120,260,330,125,140,210,560,170][i],'5th':[130,155,140,200,400,110,150,155,250,170,470,160,110,240,300,140,130,190,520,180][i],'Pregnancy Diagnosis':i===18?'Empty':'Pregnant','Expected Calving date':new Date(2026,6,(i%20)+1)}));
   const mastitis=[{'Cow Number':'103','Condition':'Mastitis - Clinical','Treatment Date':new Date(2025,7,12),'Quarter':'LF','Product':'Intracillin 1000 Milking Cow','Days':3},{'Cow Number':'103','Condition':'Mastitis - Clinical','Treatment Date':new Date(2025,7,12),'Quarter':'','Product':'Metacam 20mg/Ml For Injection','Days':1},{'Cow Number':'103','Condition':'Mastitis - Clinical','Treatment Date':new Date(2025,9,4),'Quarter':'LF','Product':'Intracillin 1000 Milking Cow','Days':3},{'Cow Number':'107','Condition':'Mastitis - Clinical','Treatment Date':new Date(2025,8,7),'Quarter':'RR','Product':'Intracillin 1000 Milking Cow','Days':5},{'Cow Number':'111','Condition':'Mastitis - Subclinical','Treatment Date':new Date(2025,10,10),'Quarter':'RF','Product':'Albiotic','Days':3},{'Cow Number':'111','Condition':'Mastitis - Subclinical','Treatment Date':new Date(2025,10,10),'Quarter':'','Product':'Metacam 20mg/Ml For Injection','Days':1}];
-  const dct=[{'Cow Number':'101','Treatment Date':new Date(2025,4,20),'Product':'Dryzen'},{'Cow Number':'101','Treatment Date':new Date(2025,4,20),'Product':'Duramast DC 500'},{'Cow Number':'102','Treatment Date':new Date(2025,4,20),'Product':'Dryzen'},{'Cow Number':'102','Treatment Date':new Date(2025,4,20),'Product':'Quadrant DC'},{'Cow Number':'103','Treatment Date':new Date(2025,4,20),'Product':'Dryzen'},{'Cow Number':'107','Treatment Date':new Date(2025,4,20),'Product':'Dryzen'},{'Cow Number':'107','Treatment Date':new Date(2025,4,20),'Product':'Quadrant DC'}];const mp=[{'Cow Number':'103','Species':'Staph. aureus','Quarter':'LF','Sample Date':new Date(2025,7,13)},{'Cow Number':'107','Species':'Strep. uberis','Quarter':'RR','Sample Date':new Date(2025,8,8)},{'Cow Number':'111','Species':'CNS','Quarter':'RF','Sample Date':new Date(2025,10,11)},{'Cow Number':'102','Species':'E. coli','Quarter':'LR','Sample Date':new Date(2024,9,1)}];
-  state.herd={rows:herd,map:detectHerd(herd),name:'Demo herd data'};state.mastitis={rows:mastitis,map:detectTreatment(mastitis),name:'Demo mastitis treatments'};state.dct={rows:dct,map:detectTreatment(dct),name:'Demo DCT / ITS'};state.mastaplex={rows:mp,map:detectMastaplex(mp),name:'Demo Mastaplex'};for(const k of ['herd','mastitis','dct','mastaplex'])setStatus(k,state[k].rows,state[k].map,state[k].name);try{renderResult(buildResult());els.generateBtn.textContent='Report generated ✓';els.generateStatus.textContent='Demo report loaded below.';els.viewReportBtn.classList.remove('hidden')}catch(e){els.errorBox.textContent=`Demo report could not be generated: ${e.message}`;els.errorBox.classList.remove('hidden');els.report.classList.add('hidden')}
+  const dct=[{'Cow Number':'101','Treatment Date':new Date(2025,4,20),'Product':'Dryzen'},{'Cow Number':'101','Treatment Date':new Date(2025,4,20),'Product':'Duramast DC 500'},{'Cow Number':'102','Treatment Date':new Date(2025,4,20),'Product':'Dryzen'},{'Cow Number':'102','Treatment Date':new Date(2025,4,20),'Product':'Quadrant DC'},{'Cow Number':'103','Treatment Date':new Date(2025,4,20),'Product':'Dryzen'},{'Cow Number':'107','Treatment Date':new Date(2025,4,20),'Product':'Dryzen'},{'Cow Number':'107','Treatment Date':new Date(2025,4,20),'Product':'Quadrant DC'}];const mp=[{'Cow Number':'103','Species':'Staph. aureus','Quarter':'LF','Sample Date':new Date(2025,7,13)},{'Cow Number':'107','Species':'Strep. uberis','Quarter':'RR','Sample Date':new Date(2025,8,8)},{'Cow Number':'111','Species':'CNS','Quarter':'RF','Sample Date':new Date(2025,10,11)},{'Cow Number':'102','Species':'E. coli','Quarter':'LR','Sample Date':new Date(2024,9,1)}];const ds=[{'WhenCaptured':new Date(2025,7,14),'CowNumber':'103','Teat':'Front Left','PathogenResult':'Staph. aureus','PathogenStatus':'Major, GPos, Contagious','FullDiagnosis':'S. aureus Heavy'},{'WhenCaptured':new Date(2025,8,9),'CowNumber':'107','Teat':'Back Right','PathogenResult':'Strep','PathogenStatus':'Major, GPos','FullDiagnosis':'Strep. uberis Heavy'}];
+  state.herd={rows:herd,map:detectHerd(herd),name:'Demo herd data'};state.mastitis={rows:mastitis,map:detectTreatment(mastitis),name:'Demo mastitis treatments'};state.dct={rows:dct,map:detectTreatment(dct),name:'Demo DCT / ITS'};state.mastaplex={rows:mp,map:detectMastaplex(mp),name:'Demo Mastaplex'};state.dairysmart={rows:ds,map:detectDairySmart(ds),name:'Demo DairySmart'};for(const k of ['herd','mastitis','dct','mastaplex','dairysmart'])setStatus(k,state[k].rows,state[k].map,state[k].name);try{renderResult(buildResult());els.generateBtn.textContent='Report generated ✓';els.generateStatus.textContent='Demo report loaded below.';els.viewReportBtn.classList.remove('hidden')}catch(e){els.errorBox.textContent=`Demo report could not be generated: ${e.message}`;els.errorBox.classList.remove('hidden');els.report.classList.add('hidden')}
 }
 els.demoBtn.addEventListener('click',demoData);
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
