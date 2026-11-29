@@ -217,3 +217,20 @@
 .dairy-smart-table-wrap{margin-top:14px;max-height:420px;overflow:auto}
 .dairy-smart-table-wrap .compact-table{font-size:12px}
 @media print{.dairy-smart-table-wrap{max-height:none;overflow:visible}.dairy-smart-table-wrap table{font-size:9px}}
+
+/* Draft 0.7.30 — SCC source-data verification */
+.scc-verification-card{margin-top:16px}
+.scc-verification-summary{margin-top:12px}
+.scc-verification-table{min-width:900px}
+.scc-verification-table th,.scc-verification-table td{text-align:right}
+.scc-verification-table th:first-child,.scc-verification-table td:first-child{text-align:left}
+.scc-source-details{margin-top:14px;border:1px solid var(--line);border-radius:10px;background:#fbfaf8;padding:0 12px}
+.scc-source-details summary{cursor:pointer;padding:12px 2px;font-weight:800;color:var(--brown)}
+.scc-source-details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+.scc-source-table-wrap{max-height:460px;margin:10px 0 12px}
+.scc-source-table{min-width:720px}
+.scc-source-table th,.scc-source-table td{text-align:right}
+.scc-source-table th:first-child,.scc-source-table td:first-child{text-align:left;position:sticky;left:0;background:inherit;z-index:1}
+.scc-source-table th:first-child{background:var(--brown);z-index:2}
+.scc-missing-cell{color:var(--muted);font-style:italic;background:#f7f4f0}
+@media print{.scc-source-details{display:none!important}.scc-verification-card{break-inside:avoid}}

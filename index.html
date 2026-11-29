@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#5c4b3a" />
-  <title>MQR & DCT Consult — Draft 0.7.29</title>
+  <title>MQR & DCT Consult — Draft 0.7.30</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="styles.css?v=0729" />
 </head>
@@ -15,7 +15,7 @@
       <h1>MQR & DCT Consult</h1>
       <p class="subtitle">Milk quality review, treatment analysis and dry cow consultation from farm data exports.</p>
     </div>
-    <span class="pill">Draft 0.7.29</span>
+    <span class="pill">Draft 0.7.30</span>
   </header>
 
   <main class="page-shell">
@@ -290,6 +290,17 @@
         <div id="previousDctSummary"></div>
       </article>
 
+      <article class="report-card full-width scc-verification-card">
+        <div class="card-title-row">
+          <div>
+            <h3>SCC data verification</h3>
+            <p>Shows exactly what SCC data was imported for each current-season herd test so the source data can be checked before relying on the DCT calculations.</p>
+          </div>
+          <span class="mini-note">Source-data check</span>
+        </div>
+        <div id="sccVerification"></div>
+      </article>
+
       <div class="report-grid post-mastitis-secondary">
         <article class="report-card">
           <h3>Case timing from calving</h3>
@@ -375,6 +386,6 @@
     </section>
   </main>
 
-  <script src="app.js?v=0729"></script>
+  <script src="app.js?v=0730"></script>
 </body>
 </html>

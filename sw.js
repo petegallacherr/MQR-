@@ -1,5 +1,5 @@
-const CACHE='mqr-dct-draft-v0729';
-const ASSETS=['./','./index.html','./styles.css?v=0729','./app.js?v=0729','./manifest.webmanifest'];
+const CACHE='mqr-dct-draft-v0730';
+const ASSETS=['./','./index.html','./styles.css?v=0730','./app.js?v=0730','./manifest.webmanifest'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)))});
 self.addEventListener('activate',e=>e.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k))))])));
 self.addEventListener('fetch',e=>{

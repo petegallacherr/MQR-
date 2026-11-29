@@ -1,8 +1,8 @@
-MQR & DCT Consult — Draft 0.7.29
+MQR & DCT Consult — Draft 0.7.30
 
-Version 0.7.29
+Version 0.7.30
 
-0.7.29 changes:
+0.7.30 changes:
 - Built directly from the supplied 0.7.28 GitHub source.
 - Added optional DairySmart mastitis sample-results upload (CSV/XLS/XLSX).
 - Auto-detects DairySmart CowNumber, WhenCaptured, Teat, PathogenResult, PathogenStatus and FullDiagnosis fields.
@@ -67,3 +67,14 @@ Version 0.7.28
 - Other unmatched cases are explicitly flagged for cow-ID / herd-file coverage review.
 - No SCC, DCT threshold, monthly trigger, Mastaplex, or AMR calculation changes.
 - Service-worker cache bumped to v0724.
+
+
+Draft 0.7.30 additions
+- Added SCC data verification section to the report.
+- Shows every current-season herd-test date/heading and cow counts with usable SCC values.
+- Shows missing/0 SCC counts.
+- Shows mutually exclusive DCT threshold bands: below sealant threshold, SA band, and at/above LA cutoff.
+- Shows additional >500 and >1,000 high-SCC flags.
+- Adds an expandable on-screen individual-cow SCC source table for all current-season herd tests.
+- Individual source table is screen-only; the summary verification table is included in print/PDF.
+- No SCC, DCT, mastitis, SMARTSAMM, DairySmart, Mastaplex, product, or dry-off calculation logic changed.
