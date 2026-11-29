@@ -251,3 +251,15 @@
 .disabled-mode{opacity:.48}
 .disabled-mode input,.disabled-mode select{cursor:not-allowed}
 @media(max-width:680px){.dct-mode-toggle{align-items:flex-start}.dct-mode-toggle input{margin-top:2px}}
+
+/* v0.7.33 — clearer pre-report action buttons */
+.button.secondary{background:var(--tan);color:#fff;border:1px solid var(--tan)}
+.button.secondary:hover,.button.primary:hover{filter:brightness(.94)}
+.pre-report-product-step{align-items:flex-start}
+.product-action-button,.generate-report-button{min-width:176px;min-height:54px;padding:13px 18px!important;font-size:15px!important;font-weight:850;display:inline-flex;align-items:center;justify-content:center;gap:9px;box-shadow:0 2px 6px rgba(67,51,36,.12)}
+.product-action-button{background:var(--tan)!important;color:#fff!important}
+.generate-report-button{background:var(--brown)!important;color:#fff!important}
+.button-step-number{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.22);font-size:12px;font-weight:900;flex:0 0 24px}
+.product-step-status{max-width:360px;line-height:1.35;padding-top:7px}
+.generate-actions{align-items:center}
+@media(max-width:700px){.pre-report-product-step,.generate-actions{width:100%}.product-action-button,.generate-report-button{width:100%;min-width:0}.product-step-status{max-width:none;padding-top:0}}
