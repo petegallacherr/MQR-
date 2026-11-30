@@ -384,3 +384,8 @@
   .action-card>.action-workflow{display:grid}
   .action-card>.pre-report-products{display:grid}
 }
+
+/* v0.7.39 — LA product selector follows the consultation LA-threshold mode */
+.la-product-unavailable{display:none!important}
+.pre-report-products.single-product-mode{grid-template-columns:minmax(0,1.4fr) minmax(220px,.9fr)}
+@media(max-width:700px){.pre-report-products.single-product-mode{grid-template-columns:1fr}}

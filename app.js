@@ -792,7 +792,8 @@ function updateDctThresholdMode(){
   if(els.sccLa){els.sccLa.disabled=!useLa;els.sccLa.setAttribute('aria-disabled',String(!useLa));}
   els.laThresholdField?.classList.toggle('disabled-mode',!useLa);
   if(els.preferredLaProduct){els.preferredLaProduct.disabled=!useLa;els.preferredLaProduct.setAttribute('aria-disabled',String(!useLa));}
-  els.preferredLaProductField?.classList.toggle('disabled-mode',!useLa);
+  els.preferredLaProductField?.classList.toggle('la-product-unavailable',!useLa);
+  els.preReportDctProducts?.classList.toggle('single-product-mode',!useLa);
   updatePreReportProductStatus();
 }
 function refreshPreferredProducts(){

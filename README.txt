@@ -1,4 +1,4 @@
-MQR & DCT Consult — Draft 0.7.38
+MQR & DCT Consult — Draft 0.7.39
 
 Version 0.7.37
 
@@ -117,3 +117,9 @@ v0.7.38 UI polish:
 - Generate consultation redesigned as a compact two-step workflow with DCT product summary and a clear primary Generate report action.
 - Product panel uses Set/Edit/Close labels instead of a large competing Hide button.
 - Browser-render testing completed at desktop, tablet and phone widths before release.
+
+
+v0.7.39 UI refinement:
+- Removed the helper sentence beneath Preferred LA DCT product.
+- Preferred LA DCT product is only shown/selectable when Use separate high / LA threshold is enabled in Consult details.
+- Product panel reflows to a two-column layout when LA DCT is not in use.
