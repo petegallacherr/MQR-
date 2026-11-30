@@ -238,8 +238,9 @@ function detectDairySmart(rows){
   return map;
 }
 function confidence(kind,map){const req=kind==='herd'?['tag','scc']:kind==='mastaplex'?['tag','species','date']:kind==='dairysmart'?['tag','date','pathogen','status']:['tag','date','drug'];return req.filter(k=>Array.isArray(map[k])?map[k].length:map[k]).length/req.length}
+function statusElement(kind){return kind==='dairysmart'?els.dairySmartStatus:els[`${kind}Status`]}
 function setStatus(kind,rows,map,name){
-  const el=els[`${kind}Status`],c=confidence(kind,map);el.className=`file-status ${c>=.99?'good':c>=.5?'warn':'bad'}`;
+  const el=statusElement(kind),c=confidence(kind,map);el.className=`file-status ${c>=.99?'good':c>=.5?'warn':'bad'}`;
   if(kind==='herd'&&map.sccAllDates?.length){const selected=(map.sccDates||[]).join(', ');el.textContent=`${rows.length.toLocaleString()} rows · ${map.sccAllDates.length} dated herd tests detected · using ${selected} · ${name}`}
   else if(kind==='mastaplex')el.textContent=`${rows.length.toLocaleString()} rows · ${c>=.99?'columns recognised':c>=.5?'check detected columns':'column match poor'} · date column: ${map.date||'NOT FOUND'} · ${name}`;
   else if(kind==='dairysmart')el.textContent=`${rows.length.toLocaleString()} rows · ${c>=.99?'columns recognised':c>=.5?'check detected columns':'column match poor'} · date: ${map.date||'NOT FOUND'} · pathogen: ${map.pathogen||'NOT FOUND'} · ${name}`;
@@ -264,7 +265,7 @@ function syncHerdTestSafety(){
   guard.className='herd-test-guard warn';
   guard.textContent=total?`Manual confirmation required: ${total} SCC/H/T columns detected. With ${chosen} current-season test${chosen===1?'':'s'}, ${pre?`“${pre}” will be used as the pre-dry comparison.`:'no separate pre-dry SCC column is available.'}`:'Manual confirmation required: dated SCC headings were not detected.';
 }
-async function handleFile(kind,file){if(!file)return;try{const rows=await readTabular(file,kind);if(!rows.length)throw new Error('No data rows found.');const map=kind==='herd'?detectHerd(rows):kind==='mastaplex'?detectMastaplex(rows):kind==='dairysmart'?detectDairySmart(rows):detectTreatment(rows);state[kind]={rows,map,name:file.name};if(kind==='herd'){delete els.herdTests.dataset.userSet;syncHerdTestSafety()}setStatus(kind,rows,map,file.name)}catch(e){const el=els[`${kind}Status`];el.className='file-status bad';el.textContent=e.message}}
+async function handleFile(kind,file){if(!file)return;try{const rows=await readTabular(file,kind);if(!rows.length)throw new Error('No data rows found.');const map=kind==='herd'?detectHerd(rows):kind==='mastaplex'?detectMastaplex(rows):kind==='dairysmart'?detectDairySmart(rows):detectTreatment(rows);state[kind]={rows,map,name:file.name};if(kind==='herd'){delete els.herdTests.dataset.userSet;syncHerdTestSafety()}setStatus(kind,rows,map,file.name)}catch(e){const el=statusElement(kind);el.className='file-status bad';el.textContent=e.message}}
 els.herdFile.addEventListener('change',e=>handleFile('herd',e.target.files[0]));els.mastitisFile.addEventListener('change',e=>handleFile('mastitis',e.target.files[0]));els.dctFile.addEventListener('change',e=>handleFile('dct',e.target.files[0]));els.mastaplexFile.addEventListener('change',e=>handleFile('mastaplex',e.target.files[0]));els.dairySmartFile.addEventListener('change',e=>handleFile('dairysmart',e.target.files[0]));
 els.herdTests.addEventListener('change',()=>{els.herdTests.dataset.userSet='1';syncHerdTestSafety()});
 
@@ -309,7 +310,7 @@ function isSealant(drug){const d=clean(drug).toLowerCase();return SEALANTS.some(
 // AMR reference catalogue. Categories follow the NZVA antimicrobial traffic-light
 // guidance checked August 2026. Product aliases are stored locally so the report
 // remains fully offline. Combination products use the highest recognised category.
-const AMR_CATALOGUE_VERSION='NZVA traffic-light guidance · checked Aug 2026';
+const AMR_CATALOGUE_VERSION='NZVA traffic-light guidance · checked Aug 2026 · MPI ACVM product matching trial';
 const AMR_CATALOGUE=[
   {aliases:['intracillin milking cow platinum','intracillin platinum','intracillin mc platinum'],active:'Procaine penicillin G + hydrocortisone aceponate',category:'green'},
   {aliases:['intracillin 1000 milking cow','intracillin 1000','intracillin mc','masticillin'],active:'Procaine penicillin G',category:'green'},
@@ -333,22 +334,85 @@ const AMR_CATALOGUE=[
   {aliases:['gentamicin','gentamycin'],active:'Gentamicin',category:'red'},
   {aliases:['teatseal','sureseal','u-seal','useal','dryseal','duraseal','dryzen'],active:'Internal teat sealant · non-antibiotic',category:'non-antibiotic'}
 ];
+function normaliseMedicineName(value){
+  return clean(value).toLowerCase().replace(/[®™]/g,'').replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim();
+}
+const MPI_PRODUCT_INDEX=(()=>{
+  const map=new Map();
+  for(const p of (window.MPI_ACVM_PRODUCTS||[])){
+    const key=normaliseMedicineName(p.n);
+    if(key&&!map.has(key))map.set(key,p);
+  }
+  return map;
+})();
+function mpiProductMatch(drug){
+  const d=normaliseMedicineName(drug);
+  if(!d)return null;
+  if(MPI_PRODUCT_INDEX.has(d))return MPI_PRODUCT_INDEX.get(d);
+  // Conservative fallback: only accept a single unique containment match and
+  // require a substantial name so short/generic product fragments cannot mis-match.
+  if(d.length<8)return null;
+  const hits=[];
+  for(const [name,p] of MPI_PRODUCT_INDEX){
+    if((name.includes(d)||d.includes(name))&&Math.min(name.length,d.length)>=8)hits.push([name.length,p]);
+  }
+  hits.sort((a,b)=>b[0]-a[0]);
+  if(hits.length===1)return hits[0][1];
+  if(hits.length>1&&hits[0][0]>hits[1][0]+4)return hits[0][1];
+  return null;
+}
+function mpiIngredientCategory(product){
+  if(!product)return null;
+  const types=(product.t||[]).join(' ').toLowerCase();
+  const ingredients=(product.i||[]).join(' ').toLowerCase();
+  const isAntimicrobial=/antibiotic|antimicrobial/.test(types);
+  if(!isAntimicrobial){
+    if(/teat sealant/.test(types))return'non-antibiotic';
+    return null;
+  }
+  // Highest recognised category wins for combination products.
+  if(/ceftiofur|cefquinome|enrofloxacin|marbofloxacin|danofloxacin|tylosin|erythromycin|spiramycin|oleandomycin|gentamicin|gentamycin/.test(ingredients))return'red';
+  if(/cloxacillin|ampicillin|cephapirin|cefapirin|cefalonium|cephalonium|cephalexin|cefalexin|lincomycin/.test(ingredients))return'yellow';
+  if((/amoxicillin|amoxycillin/.test(ingredients)&&/clavulan/.test(ingredients))||(/trimethoprim/.test(ingredients)&&/sulf|sulph/.test(ingredients)))return'yellow';
+  if(/penicillin g procaine|procaine penicillin|penethamate|tetracycline|oxytetracycline/.test(ingredients))return'green';
+  return'unclassified';
+}
+function mpiIngredientLabel(product){
+  if(!product||!(product.i||[]).length)return'Ingredient not listed in MPI catalogue';
+  return product.i.join(' + ');
+}
 function amrInfo(drug){
-  const d=clean(drug).toLowerCase().replace(/[®™]/g,'').replace(/\s+/g,' ').trim();
-  if(!d)return{category:'unclassified',active:'Active ingredient not identified'};
-  const exact=AMR_CATALOGUE.find(item=>item.aliases.some(alias=>d.includes(alias)));
-  if(exact)return exact;
+  const d=normaliseMedicineName(drug);
+  if(!d)return{category:'unclassified',active:'Active ingredient not identified',source:'None'};
+  // Preserve the current curated catalogue first: these mappings are already
+  // clinically reviewed and remain the fallback if the MPI file is absent.
+  const exact=AMR_CATALOGUE.find(item=>item.aliases.some(alias=>d.includes(normaliseMedicineName(alias))));
+  if(exact)return{...exact,source:'Curated local catalogue'};
+
+  const mpi=mpiProductMatch(drug);
+  if(mpi){
+    const category=mpiIngredientCategory(mpi);
+    return{
+      category:category||'unclassified',
+      active:mpiIngredientLabel(mpi),
+      source:'MPI ACVM register',
+      registration:mpi.r||'',
+      matchedTradeName:mpi.n||'',
+      productTypes:mpi.t||[]
+    };
+  }
+
   // Generic active-ingredient fallbacks help with brands that include the ingredient
   // in their exported product name, while still refusing to guess unknown brands.
-  if(/procaine penicillin|penicillin g procaine|penethamate|tetracycline|oxytetracycline/.test(d))return{category:'green',active:'Active ingredient recognised from product name'};
-  if(/cloxacillin|ampicillin|cephapirin|cefapirin|cefalonium|cephalonium|cephalexin|cefalexin|lincomycin/.test(d))return{category:'yellow',active:'Active ingredient recognised from product name'};
-  if((/amoxicillin|amoxycillin/.test(d)&&/clavulan/.test(d))||(/trimethoprim/.test(d)&&/sulfa|sulpho/.test(d)))return{category:'yellow',active:'Active ingredient combination recognised from product name'};
-  if(/ceftiofur|cefquinome|enrofloxacin|marbofloxacin|danofloxacin|tylosin|erythromycin|spiramycin|oleandomycin|gentamicin|gentamycin/.test(d))return{category:'red',active:'Active ingredient recognised from product name'};
-  if(isSealant(drug))return{category:'non-antibiotic',active:'Internal teat sealant · non-antibiotic'};
-  return{category:'unclassified',active:'AMR category not classified'};
+  if(/procaine penicillin|penicillin g procaine|penethamate|tetracycline|oxytetracycline/.test(d))return{category:'green',active:'Active ingredient recognised from product name',source:'Product-name fallback'};
+  if(/cloxacillin|ampicillin|cephapirin|cefapirin|cefalonium|cephalonium|cephalexin|cefalexin|lincomycin/.test(d))return{category:'yellow',active:'Active ingredient recognised from product name',source:'Product-name fallback'};
+  if((/amoxicillin|amoxycillin/.test(d)&&/clavulan/.test(d))||(/trimethoprim/.test(d)&&/sulfa|sulpho/.test(d)))return{category:'yellow',active:'Active ingredient combination recognised from product name',source:'Product-name fallback'};
+  if(/ceftiofur|cefquinome|enrofloxacin|marbofloxacin|danofloxacin|tylosin|erythromycin|spiramycin|oleandomycin|gentamicin|gentamycin/.test(d))return{category:'red',active:'Active ingredient recognised from product name',source:'Product-name fallback'};
+  if(isSealant(drug))return{category:'non-antibiotic',active:'Internal teat sealant · non-antibiotic',source:'Local product list'};
+  return{category:'unclassified',active:'AMR category not classified',source:'No confident match'};
 }
 function amrBadgeHtml(info){const labels={green:'GREEN',yellow:'YELLOW',red:'RED','non-antibiotic':'NON-ANTIBIOTIC',unclassified:'UNCLASSIFIED'};return`<span class="amr-badge amr-${info.category}">${labels[info.category]||'UNCLASSIFIED'}</span>`}
-function amrBarsHtml(items,total){return items.map(([name,n])=>{const info=amrInfo(name),width=total?Math.min(100,n/total*100):0;return`<div class="bar-row amr-row"><div class="bar-label"><span class="amr-product"><span class="amr-product-title">${safe(name)} ${amrBadgeHtml(info)}</span><small>${safe(info.active)}</small></span><span class="bar-value"><strong>${fmt(n)}</strong>${total?`<small>${pct(n,total)}</small>`:''}</span></div><div class="bar-track"><div class="bar-fill amr-fill amr-${info.category}" style="width:${width}%"></div></div></div>`}).join('')}
+function amrBarsHtml(items,total){return items.map(([name,n])=>{const info=amrInfo(name),width=total?Math.min(100,n/total*100):0;const mpiMeta=info.registration?`<small class="mpi-match-note">MPI ACVM ${safe(info.registration)} · matched as ${safe(info.matchedTradeName)}</small>`:'';return`<div class="bar-row amr-row"><div class="bar-label"><span class="amr-product"><span class="amr-product-title">${safe(name)} ${amrBadgeHtml(info)}</span><small>${safe(info.active)}</small>${mpiMeta}</span><span class="bar-value"><strong>${fmt(n)}</strong>${total?`<small>${pct(n,total)}</small>`:''}</span></div><div class="bar-track"><div class="bar-fill amr-fill amr-${info.category}" style="width:${width}%"></div></div></div>`}).join('')}
 function classifyMastitis(cat){const c=clean(cat).toLowerCase();if(c.includes('subclinical'))return'Mastitis - Subclinical';if(c.includes('clinical')||c.includes('mastitis'))return'Mastitis - Clinical';return''}
 function isSevereClinicalMastitis(cat){const c=clean(cat).toLowerCase().replace(/[-_/]+/g,' ').replace(/\s+/g,' ').trim();return c.includes('mastitis')&&(c.includes('black')||c.includes('necrotic'))}
 function parseQuarters(v){const raw=clean(v).toUpperCase();if(!raw)return[];return [...new Set(raw.split(/[^A-Z]+/).filter(q=>['LF','RF','LR','RR'].includes(q)))]}
@@ -633,7 +697,7 @@ function renderResult(r){
   renderMonthly(r.caseAnalysis.monthly);
   const t=r.caseAnalysis.timing;els.caseTiming.innerHTML=metricsHtml([['0–7 days',fmt(t.d0_7),`${pct(t.d0_7,t.matched)} of matched cases`],['8–30 days',fmt(t.d8_30),`${pct(t.d8_30,t.matched)} of matched cases`],['Over 30 days',fmt(t.over30),`${pct(t.over30,t.matched)} of matched cases`],['Pre-calving',fmt(t.pre),`${pct(t.pre,t.matched)} of matched cases`],['Timing unavailable',fmt(t.unavailable),'Missing/unusable calving-date match'],['Usable timing coverage',`${fmt(t.matched)} / ${fmt(r.caseAnalysis.cases.length)}`,pct(t.matched,r.caseAnalysis.cases.length)]]);
   els.caseSummary.innerHTML=metricsHtml([['Cows with mastitis case events',fmt(r.caseAnalysis.uniqueCows)],['Repeat cows',fmt(r.caseAnalysis.repeatCows),`${pct(r.caseAnalysis.repeatCows,r.peak)} of peak cows`],['Repeat cow + same quarter',fmt(r.caseAnalysis.repeatQuarterCows)],['Ab + NSAID combination cases',fmt(r.caseAnalysis.combo),`${pct(r.caseAnalysis.combo,r.caseAnalysis.cases.length)} of clinical case events`],['Extended antibiotic cases (>3 doses)',fmt(r.caseAnalysis.extended)],['Treatment change within same case',fmt(r.caseAnalysis.txChanges)],['Historic-animal mastitis cases (H)',fmt(r.caseAnalysis.historicUnmatchedCases),`${fmt(r.caseAnalysis.historicUnmatchedCows)} cow${r.caseAnalysis.historicUnmatchedCows===1?'':'s'} · included in season totals`],['Other unmatched mastitis cases',fmt(r.caseAnalysis.otherUnmatchedCases),r.caseAnalysis.otherUnmatchedCases?`${fmt(r.caseAnalysis.otherUnmatchedCows)} cow${r.caseAnalysis.otherUnmatchedCows===1?'':'s'} · check cow IDs / herd-file coverage`:'No unexplained unmatched cases']]);
-  const products=Object.entries(r.caseAnalysis.productCounts).sort((a,b)=>b[1]-a[1]);els.drugSummary.innerHTML=products.length?amrBarsHtml(products,r.caseAnalysis.antibioticRows.length)+`<div class="amr-legend"><span>${amrBadgeHtml({category:'green'})} first-line</span><span>${amrBadgeHtml({category:'yellow'})} restricted</span><span>${amrBadgeHtml({category:'red'})} critically important</span></div><p class="amr-note">NZVA traffic-light category by recognised active ingredient. Combination products use the highest recognised ingredient category. Unknown products remain Unclassified. ${safe(AMR_CATALOGUE_VERSION)}.</p>`+metricsHtml([['Antibiotic treatment rows',fmt(r.caseAnalysis.antibioticRows.length)],['NSAID treatment rows',fmt(r.caseAnalysis.nsaidRows.length)],['NSAID-paired case events',fmt(r.caseAnalysis.combo)]]):'<p class="na-copy">N/A — no antibiotic treatment products detected.</p>';
+  const products=Object.entries(r.caseAnalysis.productCounts).sort((a,b)=>b[1]-a[1]);els.drugSummary.innerHTML=products.length?amrBarsHtml(products,r.caseAnalysis.antibioticRows.length)+`<div class="amr-legend"><span>${amrBadgeHtml({category:'green'})} first-line</span><span>${amrBadgeHtml({category:'yellow'})} restricted</span><span>${amrBadgeHtml({category:'red'})} critically important</span></div><p class="amr-note">NZVA traffic-light category by recognised active ingredient. This trial build first checks the existing curated product mappings, then matches unknown trade names against the bundled MPI ACVM register and classifies only recognised ingredients. Combination products use the highest recognised ingredient category. Unknown or ambiguous products remain Unclassified. ${safe(AMR_CATALOGUE_VERSION)}.</p>`+metricsHtml([['Antibiotic treatment rows',fmt(r.caseAnalysis.antibioticRows.length)],['NSAID treatment rows',fmt(r.caseAnalysis.nsaidRows.length)],['NSAID-paired case events',fmt(r.caseAnalysis.combo)]]):'<p class="na-copy">N/A — no antibiotic treatment products detected.</p>';
   const q=Object.entries(r.caseAnalysis.quarters).filter(([,n])=>n>0);els.quarterSummary.innerHTML=q.length?barsHtml(q,r.caseAnalysis.cases.length)+`<p class="context-note">Percentages use clinical case events as the denominator. A multi-quarter case is counted once under Multi.</p>`:'<p class="na-copy">N/A — no quarter information detected.</p>';
   if(r.sccVerification?.length){
     const verificationRows=r.sccVerification.map(x=>r.useLaThreshold?`<tr><td><strong>${safe(x.label)}</strong></td><td>${fmt(x.tested)}</td><td>${fmt(x.missing)}</td><td>${fmt(x.belowThreshold)}</td><td>${fmt(x.shortActingBand)}</td><td>${fmt(x.longActingBand)}</td><td>${fmt(x.over500)}</td><td>${fmt(x.over1000)}</td></tr>`:`<tr><td><strong>${safe(x.label)}</strong></td><td>${fmt(x.tested)}</td><td>${fmt(x.missing)}</td><td>${fmt(x.belowThreshold)}</td><td>${fmt(x.shortActingBand)}</td><td>${fmt(x.over500)}</td><td>${fmt(x.over1000)}</td></tr>`).join('');
@@ -704,8 +768,10 @@ function renderDctSections(r){
 function updatePreReportProductStatus(){
   const useLa=separateLaEnabled(),sa=selectedDctProduct('SA'),la=selectedDctProduct('LA');
   if(!els.preReportProductStatus)return;
-  if(sa&&(!useLa||la)){
-    els.preReportProductStatus.textContent=useLa?`SA: ${sa.name} • LA: ${la.name}`:`Single-cutoff herd • DCT product: ${sa.name}`;
+  const open=els.preReportDctProducts&&!els.preReportDctProducts.classList.contains('hidden');
+  const complete=!!(sa&&(!useLa||la));
+  if(complete){
+    els.preReportProductStatus.textContent=useLa?`SA: ${sa.name} • LA: ${la.name}`:`Single-cutoff herd • ${sa.name}`;
     els.preReportProductStatus.classList.add('complete');
     els.setDctProductsBtn?.classList.add('products-set');
   }else{
@@ -715,6 +781,10 @@ function updatePreReportProductStatus(){
     els.preReportProductStatus.textContent=`${missing.join(' + ')} product${missing.length>1?'s':''} not set — CSV product fields will be blank where not selected.`;
     els.preReportProductStatus.classList.remove('complete');
     els.setDctProductsBtn?.classList.remove('products-set');
+  }
+  if(els.setDctProductsBtn){
+    const label=open?'Close products':complete?'Edit products':'Set products';
+    els.setDctProductsBtn.innerHTML=`<span>${label}</span>`;
   }
 }
 function updateDctThresholdMode(){
@@ -734,7 +804,7 @@ function refreshPreferredProducts(){
 els.setDctProductsBtn?.addEventListener('click',()=>{
   const open=els.preReportDctProducts.classList.toggle('hidden')===false;
   els.setDctProductsBtn.setAttribute('aria-expanded',String(open));
-  els.setDctProductsBtn.textContent=open?'Hide DCT products':'Set DCT products';
+  updatePreReportProductStatus();
   if(open)els.preferredSaProduct?.focus();
 });
 els.preferredSaProduct?.addEventListener('change',refreshPreferredProducts);
@@ -779,7 +849,7 @@ function resetForNewFarm(){
   if(els.preferredSaProduct)els.preferredSaProduct.value='';
   if(els.preferredLaProduct)els.preferredLaProduct.value='';
   if(els.preReportDctProducts)els.preReportDctProducts.classList.add('hidden');
-  if(els.setDctProductsBtn){els.setDctProductsBtn.setAttribute('aria-expanded','false');els.setDctProductsBtn.textContent='Set DCT products';}
+  if(els.setDctProductsBtn)els.setDctProductsBtn.setAttribute('aria-expanded','false');
   updatePreReportProductStatus();
   if(els.seasonYear)els.seasonYear.value=String(new Date().getFullYear()-1);
   if(els.herdTests){els.herdTests.disabled=false;els.herdTests.value='4';delete els.herdTests.dataset.userSet;}
@@ -793,7 +863,7 @@ function resetForNewFarm(){
   // filename can be selected again for the next client if necessary.
   for(const id of ['herdFile','mastitisFile','dctFile','mastaplexFile','dairySmartFile'])if(els[id])els[id].value='';
   for(const kind of ['herd','mastitis','dct','mastaplex','dairysmart']){
-    const el=els[`${kind}Status`];
+    const el=statusElement(kind);
     if(el){el.className='file-status neutral';el.textContent='No file loaded';}
   }
 

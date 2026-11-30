@@ -1,8 +1,8 @@
-MQR & DCT Consult — Draft 0.7.36
+MQR & DCT Consult — Draft 0.7.38
 
-Version 0.7.36
+Version 0.7.37
 
-0.7.36 changes:
+0.7.37 changes:
 - Added “Use separate high / LA threshold” switch beside the SCC DCT cut-offs.
 - Switch ON preserves the existing two-cutoff workflow: below lower cutoff = sealant only; between cutoffs = SA DCT + sealant; at/above LA cutoff = LA DCT + sealant.
 - Switch OFF enables a true single-cutoff workflow: below lower cutoff = sealant only; at/above lower cutoff = antibiotic DCT + sealant using the selected SA product.
@@ -95,7 +95,25 @@ Draft 0.7.31 additions
 - No SCC, DCT, mastitis, SMARTSAMM, DairySmart, Mastaplex, product, or dry-off calculation logic changed.
 
 
-0.7.36
+0.7.37
 - Corrected SCC download instructions and spelling (Calving Date/current season).
 - Updated static mastitis-history wording to reflect both single-cutoff and two-cutoff DCT modes.
 - Bumped CSS/JS cache-busting references and service-worker assets to 0736.
+
+
+0.7.37 experimental MPI ACVM lookup
+- Bundles a condensed local catalogue generated from the supplied MPI RegisteredRegistrations.csv.
+- 1,469 veterinary ACVM registrations are included; repeated condition rows are collapsed.
+- Existing curated AMR product mappings remain first priority and fallback.
+- Unknown MINDA trade names are matched conservatively to MPI trade names.
+- MPI provides registration/trade name/ingredients; NZVA ingredient rules assign the traffic-light category.
+- Unknown/ambiguous ingredient classifications remain Unclassified.
+- No live internet/MPI request is required during report generation.
+
+
+v0.7.38 UI polish:
+- Consult details regrouped into core farm details plus a dedicated SCC/DCT threshold panel.
+- LA threshold toggle now sits beside the SCC threshold fields it controls.
+- Generate consultation redesigned as a compact two-step workflow with DCT product summary and a clear primary Generate report action.
+- Product panel uses Set/Edit/Close labels instead of a large competing Hide button.
+- Browser-render testing completed at desktop, tablet and phone widths before release.
