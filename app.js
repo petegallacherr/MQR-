@@ -311,6 +311,7 @@ function isSealant(drug){const d=clean(drug).toLowerCase();return SEALANTS.some(
 // remains fully offline. Combination products use the highest recognised category.
 const AMR_CATALOGUE_VERSION='NZVA traffic-light guidance · checked Aug 2026';
 const AMR_CATALOGUE=[
+  {aliases:['intracillin milking cow platinum','intracillin platinum','intracillin mc platinum'],active:'Procaine penicillin G + hydrocortisone aceponate',category:'green'},
   {aliases:['intracillin 1000 milking cow','intracillin 1000','intracillin mc','masticillin'],active:'Procaine penicillin G',category:'green'},
   {aliases:['mamyzin','penthaone'],active:'Penethamate hydriodide',category:'green'},
   {aliases:['engemycin','bivatop 200','bivatop','oxytetracycline'],active:'Oxytetracycline',category:'green'},
