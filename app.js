@@ -1,7 +1,7 @@
 'use strict';
 
 const state={herd:null,mastitis:null,dct:null,mastaplex:null,dairysmart:null,result:null};
-const ids=['farmName','vetName','seasonYear','herdTests','herdTestsGuard','peakCows','firstCalvers','sccTs','sccLa','useLaThreshold','laThresholdField','preferredLaProductField','dairyCompany','supplyNumber','ptptCode','heifersSealed','bmsccPrevious','bmsccCurrent','calvingStart','expectedDryOff','prescriptionStatus','herdFile','mastitisFile','dctFile','mastaplexFile','dairySmartFile','herdStatus','mastitisStatus','dctStatus','mastaplexStatus','dairySmartStatus','mappingPanel','generateBtn','viewReportBtn','generateStatus','demoBtn','errorBox','report','reportTitle','reportMeta','consultFacts','dataQuality','kpis','executiveSummary','mastitisChart','mastitisChartTooltip','monthlyTable','caseTiming','caseSummary','drugSummary','sccSummary','sccVerification','sccTransitions','quarterSummary','mastaplexSummary','dairySmartSummary','previousDctSummary','dctSummary','dctOrder','setDctProductsBtn','preReportDctProducts','preReportProductStatus','preferredSaProduct','preferredLaProduct','cowTable','cowCountText','cowSearch','cowCsvBtn','csvBtn','printBtn','newFarmBtn'];
+const ids=['farmName','vetName','seasonYear','herdTests','herdTestsGuard','peakCows','firstCalvers','sccTs','sccLa','useLaThreshold','laThresholdField','preferredLaProductField','dairyCompany','supplyNumber','ptptCode','heifersSealed','bmsccPrevious','bmsccCurrent','calvingStart','expectedDryOff','prescriptionStatus','herdFile','mastitisFile','dctFile','mastaplexFile','dairySmartFile','herdStatus','mastitisStatus','dctStatus','mastaplexStatus','dairySmartStatus','mappingPanel','generateBtn','viewReportBtn','generateStatus','demoBtn','errorBox','report','reportTitle','reportMeta','consultFacts','dataQuality','kpis','executiveSummary','mastitisChart','mastitisChartTooltip','monthlyTable','caseTiming','caseSummary','drugSummary','sccSummary','sccVerification','sccTransitions','quarterSummary','mastaplexSummary','dairySmartSummary','previousDctSummary','dctSummary','dctOrder','setDctProductsBtn','preReportDctProducts','preReportProductStatus','preferredSaProduct','preferredLaProduct','cowTable','cowCountText','cowSearch','cowCsvBtn','csvBtn','printBtn','paperPrintBtn','newFarmBtn'];
 const els=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
 els.seasonYear.value=new Date().getFullYear()-1;
 function defaultCalvingStartFromSeason(){
@@ -836,7 +836,90 @@ els.generateBtn.addEventListener('click',()=>{
   finally{els.generateBtn.disabled=false}
 });
 els.viewReportBtn.addEventListener('click',()=>els.report.scrollIntoView({behavior:'smooth',block:'start'}));
-els.printBtn.addEventListener('click',()=>window.print());
+const HTML2PDF_CDN='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+let html2pdfLoadPromise=null;
+function ensureHtml2PdfLoaded(){
+  if(typeof window.html2pdf==='function')return Promise.resolve();
+  if(html2pdfLoadPromise)return html2pdfLoadPromise;
+  html2pdfLoadPromise=new Promise((resolve,reject)=>{
+    const existing=document.getElementById('html2pdfLibrary');
+    const script=existing||document.createElement('script');
+    let settled=false;
+    const finish=(ok)=>{
+      if(settled)return;settled=true;
+      if(ok&&typeof window.html2pdf==='function')resolve();
+      else{html2pdfLoadPromise=null;reject(new Error('PDF library unavailable'));}
+    };
+    script.id='html2pdfLibrary';
+    script.src=HTML2PDF_CDN;
+    script.crossOrigin='anonymous';
+    script.referrerPolicy='no-referrer';
+    script.onload=()=>finish(true);
+    script.onerror=()=>finish(false);
+    if(!existing)document.head.appendChild(script);
+    setTimeout(()=>finish(typeof window.html2pdf==='function'),12000);
+  });
+  return html2pdfLoadPromise;
+}
+function pdfSafeFilenamePart(value){
+  return clean(value).replace(/[^a-z0-9_-]+/gi,'-').replace(/^-+|-+$/g,'')||'farm';
+}
+function buildPdfExportClone(){
+  const clone=els.report.cloneNode(true);
+  clone.id='pdfExportReport';
+  clone.classList.remove('hidden');
+  clone.classList.add('pdf-export-report');
+  for(const selector of ['.report-actions','#cowRecommendationsSection','.scc-source-details','.mastitis-chart-tooltip']){
+    clone.querySelectorAll(selector).forEach(el=>el.remove());
+  }
+  // Keep all scrollable report content visible in the generated PDF.
+  clone.querySelectorAll('.table-wrap,.mastitis-chart-scroll,.dairy-smart-table-wrap').forEach(el=>{
+    el.style.maxHeight='none';el.style.overflow='visible';
+  });
+  const monthly=clone.querySelector('#monthlyTable');
+  if(monthly){monthly.style.minWidth='0';monthly.style.width='100%';}
+  const chart=clone.querySelector('.mastitis-chart');
+  if(chart){chart.style.minWidth='0';chart.style.width='100%';}
+  return clone;
+}
+async function downloadReportPdf(){
+  if(!state.result||els.report.classList.contains('hidden')){
+    alert('Generate the consultation report before downloading the PDF.');
+    return;
+  }
+  const originalText=els.printBtn.textContent;
+  els.printBtn.disabled=true;
+  els.printBtn.textContent='Creating PDF…';
+  let host=null;
+  try{
+    await ensureHtml2PdfLoaded();
+    const clone=buildPdfExportClone();
+    host=document.createElement('div');
+    host.className='pdf-export-host';
+    host.appendChild(clone);
+    document.body.appendChild(host);
+    const season=+els.seasonYear.value;
+    const filename=`${pdfSafeFilenamePart(els.farmName.value)}-MQR-DCT-${season}-${season+1}.pdf`;
+    const opt={
+      margin:[8,8,9,8],
+      filename,
+      image:{type:'jpeg',quality:0.96},
+      html2canvas:{scale:1.35,useCORS:true,backgroundColor:'#ffffff',logging:false,scrollX:0,scrollY:0,windowWidth:1180},
+      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
+      pagebreak:{mode:['css','legacy'],avoid:['.kpi','.fact','.coverage-item','.dct-selected-product']}
+    };
+    await window.html2pdf().set(opt).from(clone).save();
+  }catch(err){
+    console.error('PDF export failed',err);
+    alert('The PDF could not be created. Check the internet connection and try again, or use the Print button as a fallback.');
+  }finally{
+    host?.remove();
+    els.printBtn.disabled=false;
+    els.printBtn.textContent=originalText;
+  }
+}
+els.printBtn.addEventListener('click',downloadReportPdf);
+els.paperPrintBtn?.addEventListener('click',()=>window.print());
 function resetForNewFarm(){
   const confirmed=window.confirm('Start a new report? Current farm details, uploaded files and generated results will be cleared.');
   if(!confirmed)return;

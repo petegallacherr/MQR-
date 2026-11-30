@@ -1,4 +1,4 @@
-MQR & DCT Consult — Draft 0.7.39
+MQR & DCT Consult — Draft 0.7.40
 
 Version 0.7.37
 
@@ -119,7 +119,13 @@ v0.7.38 UI polish:
 - Browser-render testing completed at desktop, tablet and phone widths before release.
 
 
-v0.7.39 UI refinement:
+v0.7.40 UI refinement:
 - Removed the helper sentence beneath Preferred LA DCT product.
 - Preferred LA DCT product is only shown/selectable when Use separate high / LA threshold is enabled in Consult details.
 - Product panel reflows to a two-column layout when LA DCT is not in use.
+
+v0.7.40 PDF export fix
+- Replaced the ambiguous Print / Save PDF action with a direct Download PDF button.
+- Added a separate Print button for browser/system printing.
+- Direct PDF export excludes the individual-cow recommendations, matching the intended farmer report.
+- PDF generation loads client-side only when requested; if unavailable, Print remains as a fallback.
