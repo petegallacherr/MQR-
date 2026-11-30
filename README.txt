@@ -1,4 +1,4 @@
-MQR & DCT Consult — Draft 0.7.40
+MQR & DCT Consult — Draft 0.7.41
 
 Version 0.7.37
 
@@ -129,3 +129,12 @@ v0.7.40 PDF export fix
 - Added a separate Print button for browser/system printing.
 - Direct PDF export excludes the individual-cow recommendations, matching the intended farmer report.
 - PDF generation loads client-side only when requested; if unavailable, Print remains as a fallback.
+
+
+v0.7.41 no-herd-test support:
+- Current-season herd tests can be set to 0.
+- Dated MINDA SCC files with no tests in the selected June–May season are accepted.
+- No current-season SCC is never replaced by an older comparison SCC.
+- SCC verification/profile/dry-period outcomes show unavailable when no tests were completed.
+- Cow DCT advice becomes 'No current H/T — review' unless a mastitis-history override applies.
+- CSV and cow table leave Latest SCC blank in zero-test mode.

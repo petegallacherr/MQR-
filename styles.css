@@ -391,7 +391,8 @@
 @media(max-width:700px){.pre-report-products.single-product-mode{grid-template-columns:1fr}}
 
 
-/* v0.7.40 direct PDF export */
+/* v0.7.40 direct PDF export
+/* v0.7.41 no-herd-test support uses existing status styles */ */
 .pdf-export-host{position:fixed;left:-20000px;top:0;width:1120px;background:#fff;z-index:-1;pointer-events:none}
 .pdf-export-report{display:block!important;width:1120px!important;margin:0!important;padding:0!important;background:#fff;color:#2e2925}
 .pdf-export-report .report-header{padding-top:0}
