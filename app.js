@@ -852,53 +852,88 @@ els.generateBtn.addEventListener('click',()=>{
   finally{els.generateBtn.disabled=false}
 });
 els.viewReportBtn.addEventListener('click',()=>els.report.scrollIntoView({behavior:'smooth',block:'start'}));
-const HTML2PDF_CDN='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
-let html2pdfLoadPromise=null;
-function ensureHtml2PdfLoaded(){
-  if(typeof window.html2pdf==='function')return Promise.resolve();
-  if(html2pdfLoadPromise)return html2pdfLoadPromise;
-  html2pdfLoadPromise=new Promise((resolve,reject)=>{
-    const existing=document.getElementById('html2pdfLibrary');
+const HTML2CANVAS_CDN='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+const JSPDF_CDN='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+let pdfLibrariesPromise=null;
+function loadExternalScript(id,src,isReady){
+  if(isReady())return Promise.resolve();
+  return new Promise((resolve,reject)=>{
+    const existing=document.getElementById(id);
     const script=existing||document.createElement('script');
     let settled=false;
-    const finish=(ok)=>{
-      if(settled)return;settled=true;
-      if(ok&&typeof window.html2pdf==='function')resolve();
-      else{html2pdfLoadPromise=null;reject(new Error('PDF library unavailable'));}
-    };
-    script.id='html2pdfLibrary';
-    script.src=HTML2PDF_CDN;
-    script.crossOrigin='anonymous';
-    script.referrerPolicy='no-referrer';
-    script.onload=()=>finish(true);
-    script.onerror=()=>finish(false);
+    const finish=(ok)=>{if(settled)return;settled=true;ok&&isReady()?resolve():reject(new Error(`${id} unavailable`));};
+    script.id=id;script.src=src;script.crossOrigin='anonymous';script.referrerPolicy='no-referrer';script.async=true;
+    script.onload=()=>finish(true);script.onerror=()=>finish(false);
     if(!existing)document.head.appendChild(script);
-    setTimeout(()=>finish(typeof window.html2pdf==='function'),12000);
+    setTimeout(()=>finish(isReady()),12000);
   });
-  return html2pdfLoadPromise;
+}
+function ensurePdfLibrariesLoaded(){
+  if(typeof window.html2canvas==='function'&&typeof window.jspdf?.jsPDF==='function')return Promise.resolve();
+  if(pdfLibrariesPromise)return pdfLibrariesPromise;
+  pdfLibrariesPromise=Promise.all([
+    loadExternalScript('html2canvasLibrary',HTML2CANVAS_CDN,()=>typeof window.html2canvas==='function'),
+    loadExternalScript('jsPdfLibrary',JSPDF_CDN,()=>typeof window.jspdf?.jsPDF==='function')
+  ]).catch(e=>{pdfLibrariesPromise=null;throw e});
+  return pdfLibrariesPromise;
 }
 function pdfSafeFilenamePart(value){
   return clean(value).replace(/[^a-z0-9_-]+/gi,'-').replace(/^-+|-+$/g,'')||'farm';
 }
 function buildPdfExportClone(){
   const clone=els.report.cloneNode(true);
-  clone.style.width='720px';
-  clone.style.maxWidth='720px';
   clone.id='pdfExportReport';
   clone.classList.remove('hidden');
   clone.classList.add('pdf-export-report');
   for(const selector of ['.report-actions','#cowRecommendationsSection','.scc-source-details','.mastitis-chart-tooltip']){
     clone.querySelectorAll(selector).forEach(el=>el.remove());
   }
-  // Keep all scrollable report content visible in the generated PDF.
+  // Capture the report at its normal desktop width. We do not squeeze/reflow the
+  // report to A4 before capture; the finished canvas is scaled into the PDF.
   clone.querySelectorAll('.table-wrap,.mastitis-chart-scroll,.dairy-smart-table-wrap').forEach(el=>{
     el.style.maxHeight='none';el.style.overflow='visible';
   });
-  const monthly=clone.querySelector('#monthlyTable');
-  if(monthly){monthly.style.minWidth='0';monthly.style.width='100%';}
   const chart=clone.querySelector('.mastitis-chart');
-  if(chart){chart.style.minWidth='0';chart.style.width='100%';}
+  if(chart){chart.style.minWidth='860px';chart.style.width='100%';}
   return clone;
+}
+function pdfPageSlices(clone,canvas,usableWidthMm=194,usableHeightMm=277){
+  const maxSlicePx=canvas.width*(usableHeightMm/usableWidthMm);
+  const cloneRect=clone.getBoundingClientRect();
+  const cssHeight=Math.max(clone.scrollHeight,cloneRect.height,1);
+  const yScale=canvas.height/cssHeight;
+  // Direct report children are the cleanest visual break points: header, facts,
+  // coverage, KPI grid, summary, report cards and report grids.
+  const candidates=[...clone.children]
+    .map(el=>{
+      const r=el.getBoundingClientRect();
+      return Math.round((r.bottom-cloneRect.top)*yScale);
+    })
+    .filter(y=>y>0&&y<canvas.height)
+    .sort((a,b)=>a-b);
+  const slices=[];
+  let y=0;
+  while(y<canvas.height-2){
+    const remaining=canvas.height-y;
+    if(remaining<=maxSlicePx){slices.push([y,remaining]);break;}
+    const target=y+maxSlicePx;
+    const minBreak=y+maxSlicePx*0.68;
+    const safe=candidates.filter(v=>v>minBreak&&v<=target-6);
+    let cut=safe.length?safe[safe.length-1]:Math.round(target);
+    if(cut<=y+20)cut=Math.round(target);
+    slices.push([y,cut-y]);
+    y=cut;
+  }
+  return slices;
+}
+function sliceCanvas(source,y,height){
+  const out=document.createElement('canvas');
+  out.width=source.width;
+  out.height=Math.max(1,Math.min(height,source.height-y));
+  const ctx=out.getContext('2d',{alpha:false});
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,out.width,out.height);
+  ctx.drawImage(source,0,y,source.width,out.height,0,0,out.width,out.height);
+  return out;
 }
 async function downloadReportPdf(){
   if(!state.result||els.report.classList.contains('hidden')){
@@ -910,26 +945,45 @@ async function downloadReportPdf(){
   els.printBtn.textContent='Creating PDF…';
   let host=null;
   try{
-    await ensureHtml2PdfLoaded();
+    await ensurePdfLibrariesLoaded();
     const clone=buildPdfExportClone();
     host=document.createElement('div');
     host.className='pdf-export-host';
     host.appendChild(clone);
     document.body.appendChild(host);
+    // Let layout/fonts settle before rasterisation.
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+
+    const canvas=await window.html2canvas(clone,{
+      scale:1.35,
+      useCORS:true,
+      backgroundColor:'#ffffff',
+      logging:false,
+      scrollX:0,
+      scrollY:0,
+      width:1120,
+      windowWidth:1180
+    });
+    if(!canvas||!canvas.width||!canvas.height)throw new Error('Report capture failed');
+    const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
+
+    const pageWidth=210,pageHeight=297,marginX=8,marginY=8;
+    const usableWidth=pageWidth-(marginX*2),usableHeight=pageHeight-(marginY*2);
+    const slices=pdfPageSlices(clone,canvas,usableWidth,usableHeight);
+    slices.forEach(([y,h],i)=>{
+      if(i>0)pdf.addPage('a4','portrait');
+      const pageCanvas=sliceCanvas(canvas,y,h);
+      const img=pageCanvas.toDataURL('image/jpeg',0.94);
+      const drawHeight=usableWidth*(pageCanvas.height/pageCanvas.width);
+      pdf.addImage(img,'JPEG',marginX,marginY,usableWidth,drawHeight,undefined,'FAST');
+    });
+
     const season=+els.seasonYear.value;
     const filename=`${pdfSafeFilenamePart(els.farmName.value)}-MQR-DCT-${season}-${season+1}.pdf`;
-    const opt={
-      margin:[8,8,8,8],
-      filename,
-      image:{type:'jpeg',quality:0.96},
-      html2canvas:{scale:1.8,useCORS:true,backgroundColor:'#ffffff',logging:false,scrollX:0,scrollY:0,windowWidth:760},
-      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
-      pagebreak:{mode:['css','legacy'],avoid:['.kpi','.fact','.coverage-item','.dct-selected-product']}
-    };
-    await window.html2pdf().set(opt).from(clone).save();
+    pdf.save(filename);
   }catch(err){
     console.error('PDF export failed',err);
-    alert('The PDF could not be created. Check the internet connection and try again, or use the Print button as a fallback.');
+    alert('The PDF could not be created. Try the Print button as a fallback.');
   }finally{
     host?.remove();
     els.printBtn.disabled=false;

@@ -391,37 +391,16 @@
 @media(max-width:700px){.pre-report-products.single-product-mode{grid-template-columns:1fr}}
 
 
-/* v0.7.42 direct PDF export - A4-safe sizing */
-.pdf-export-host{position:absolute;left:0;top:0;width:720px;background:#fff;z-index:-9999;pointer-events:none;overflow:visible}
-.pdf-export-report{display:block!important;width:720px!important;max-width:720px!important;margin:0!important;padding:0!important;background:#fff;color:#2e2925;overflow:visible!important;font-size:11.5px}
-.pdf-export-report .report-header{padding-top:0;margin-bottom:12px}
-.pdf-export-report .report-header h2{font-size:24px}
-.pdf-export-report .report-grid{grid-template-columns:1fr 1fr;gap:12px}
-.pdf-export-report .facts-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.pdf-export-report .kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.pdf-export-report .coverage-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.pdf-export-report .fact{padding:8px 9px}
-.pdf-export-report .fact b{font-size:9.5px}
-.pdf-export-report .fact span{font-size:12px}
-.pdf-export-report .kpi{padding:12px}
-.pdf-export-report .kpi .value{font-size:24px}
-.pdf-export-report .kpi .label{font-size:10px}
-.pdf-export-report .report-card{padding:16px;border-radius:12px}
-.pdf-export-report .report-card h3{font-size:15px}
-.pdf-export-report .card-title-row p,.pdf-export-report .section-card-copy,.pdf-export-report .context-note{font-size:10px}
-.pdf-export-report .mini-note{font-size:9px;padding:5px 7px}
-.pdf-export-report .mastitis-chart{min-width:0!important;width:100%!important}
-.pdf-export-report .mastitis-chart-shell{padding:10px 10px 8px}
+/* v0.7.43 PDF export - capture the normal desktop report, then scale/paginate the canvas */
+.pdf-export-host{position:absolute;left:0;top:0;width:1120px;background:#fff;z-index:-9999;pointer-events:none;overflow:visible}
+.pdf-export-report{display:block!important;width:1120px!important;max-width:1120px!important;margin:0!important;padding:0!important;background:#fff;color:#2e2925;overflow:visible!important}
+.pdf-export-report .report-header{padding-top:0}
+.pdf-export-report .report-grid{grid-template-columns:1fr 1fr}
+.pdf-export-report .facts-grid{grid-template-columns:repeat(4,1fr)}
+.pdf-export-report .kpi-grid{grid-template-columns:repeat(5,1fr)}
+.pdf-export-report .coverage-grid{grid-template-columns:repeat(4,1fr)}
+.pdf-export-report .mastitis-chart{min-width:860px!important;width:100%!important}
 .pdf-export-report .mastitis-chart-scroll,.pdf-export-report .table-wrap,.pdf-export-report .dairy-smart-table-wrap{overflow:visible!important;max-height:none!important}
-.pdf-export-report table,.pdf-export-report .compact-table,.pdf-export-report #monthlyTable,.pdf-export-report .scc-verification-table,.pdf-export-report .dairy-smart-table-wrap table{width:100%!important;min-width:0!important;max-width:100%!important;font-size:8.5px;table-layout:auto}
-.pdf-export-report th{position:static!important;padding:6px 5px;font-size:8px;line-height:1.15;white-space:normal}
-.pdf-export-report td{padding:5px 5px;line-height:1.2;overflow-wrap:anywhere}
-.pdf-export-report #monthlyTable th,.pdf-export-report #monthlyTable td{padding:6px 4px}
-.pdf-export-report #monthlyTable .th-sub{font-size:7px}
-.pdf-export-report .metric-row{font-size:11px;gap:10px}
-.pdf-export-report .bar-label{font-size:10px}
-.pdf-export-report .dct-layout{grid-template-columns:1.08fr .92fr;gap:12px}
 .pdf-export-report .mastitis-chart-tooltip{display:none!important}
 .pdf-export-report .report-card,.pdf-export-report .kpi,.pdf-export-report .fact{box-shadow:none}
-.pdf-export-report .summary-card,.pdf-export-report .previous-dct-card,.pdf-export-report .scc-verification-card,.pdf-export-report .dct-selected-product{break-inside:avoid;page-break-inside:avoid}
 .pdf-export-report .amr-badge,.pdf-export-report .amr-fill,.pdf-export-report .trigger-breach-zone,.pdf-export-report .breach-dot{-webkit-print-color-adjust:exact;print-color-adjust:exact}
