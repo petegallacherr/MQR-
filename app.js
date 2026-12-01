@@ -882,6 +882,8 @@ function pdfSafeFilenamePart(value){
 }
 function buildPdfExportClone(){
   const clone=els.report.cloneNode(true);
+  clone.style.width='720px';
+  clone.style.maxWidth='720px';
   clone.id='pdfExportReport';
   clone.classList.remove('hidden');
   clone.classList.add('pdf-export-report');
@@ -917,10 +919,10 @@ async function downloadReportPdf(){
     const season=+els.seasonYear.value;
     const filename=`${pdfSafeFilenamePart(els.farmName.value)}-MQR-DCT-${season}-${season+1}.pdf`;
     const opt={
-      margin:[8,8,9,8],
+      margin:[8,8,8,8],
       filename,
       image:{type:'jpeg',quality:0.96},
-      html2canvas:{scale:1.35,useCORS:true,backgroundColor:'#ffffff',logging:false,scrollX:0,scrollY:0,windowWidth:1180},
+      html2canvas:{scale:1.8,useCORS:true,backgroundColor:'#ffffff',logging:false,scrollX:0,scrollY:0,windowWidth:760},
       jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
       pagebreak:{mode:['css','legacy'],avoid:['.kpi','.fact','.coverage-item','.dct-selected-product']}
     };
