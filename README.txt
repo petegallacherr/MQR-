@@ -1,4 +1,4 @@
-MQR & DCT Consult — Draft 0.7.43
+MQR & DCT Consult — Draft 0.7.44
 
 Version 0.7.37
 
@@ -131,7 +131,7 @@ v0.7.40 PDF export fix
 - PDF generation loads client-side only when requested; if unavailable, Print remains as a fallback.
 
 
-v0.7.43 no-herd-test support:
+v0.7.44 no-herd-test support:
 - Current-season herd tests can be set to 0.
 - Dated MINDA SCC files with no tests in the selected June–May season are accepted.
 - No current-season SCC is never replaced by an older comparison SCC.
@@ -140,7 +140,7 @@ v0.7.43 no-herd-test support:
 - CSV and cow table leave Latest SCC blank in zero-test mode.
 
 
-v0.7.43 PDF export correction:
+v0.7.44 PDF export correction:
 - Reverted the 0.7.42 A4 pre-shrink/reflow approach.
 - Captures the report at its normal 1120px desktop width first.
 - Scales the finished canvas to A4 width, preventing left/right clipping caused by reflow.

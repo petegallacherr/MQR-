@@ -404,3 +404,13 @@
 .pdf-export-report .mastitis-chart-tooltip{display:none!important}
 .pdf-export-report .report-card,.pdf-export-report .kpi,.pdf-export-report .fact{box-shadow:none}
 .pdf-export-report .amr-badge,.pdf-export-report .amr-fill,.pdf-export-report .trigger-breach-zone,.pdf-export-report .breach-dot{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+
+
+/* v0.7.44 — mask the temporary PDF capture clone so it never flashes on screen */
+.pdf-capture-screen{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:rgba(247,244,239,.96);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);pointer-events:all}
+.pdf-capture-screen-card{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:220px;padding:22px 26px;border:1px solid #d8cdbf;border-radius:16px;background:#fff;box-shadow:0 14px 36px rgba(68,52,39,.14);color:#4f3e2f;text-align:center}
+.pdf-capture-screen-card strong{font-size:1rem}
+.pdf-capture-screen-card span:last-child{font-size:.82rem;color:#75695f}
+.pdf-capture-spinner{width:24px;height:24px;border:3px solid #dfd4c7;border-top-color:#6b543f;border-radius:50%;animation:pdfCaptureSpin .8s linear infinite}
+@keyframes pdfCaptureSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.pdf-capture-spinner{animation:none;border-top-color:#6b543f}}

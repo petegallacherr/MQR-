@@ -943,12 +943,22 @@ async function downloadReportPdf(){
   const originalText=els.printBtn.textContent;
   els.printBtn.disabled=true;
   els.printBtn.textContent='Creating PDF…';
-  let host=null;
+  let host=null,screen=null;
   try{
     await ensurePdfLibrariesLoaded();
     const clone=buildPdfExportClone();
+    // Cover the viewport while the temporary full-size report clone is mounted.
+    // This prevents browsers briefly painting the capture copy on screen (the
+    // apparent 'phantom PDF') while still allowing html2canvas to render it.
+    screen=document.createElement('div');
+    screen.className='pdf-capture-screen';
+    screen.setAttribute('role','status');
+    screen.setAttribute('aria-live','polite');
+    screen.innerHTML='<div class="pdf-capture-screen-card"><span class="pdf-capture-spinner" aria-hidden="true"></span><strong>Creating PDF…</strong><span>Preparing the consultation report.</span></div>';
+    document.body.appendChild(screen);
     host=document.createElement('div');
     host.className='pdf-export-host';
+    host.setAttribute('aria-hidden','true');
     host.appendChild(clone);
     document.body.appendChild(host);
     // Let layout/fonts settle before rasterisation.
@@ -986,6 +996,7 @@ async function downloadReportPdf(){
     alert('The PDF could not be created. Try the Print button as a fallback.');
   }finally{
     host?.remove();
+    screen?.remove();
     els.printBtn.disabled=false;
     els.printBtn.textContent=originalText;
   }
